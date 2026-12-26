@@ -179,7 +179,11 @@ function resetSim() {
   if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
   transientSolver.reset();
   logicEngine.reset();
-  for (const c of state.components) { if (c.type === 'fuse') c._blown = false; if (c.type === 'ne555') c._q555 = 1; }
+  for (const c of state.components) {
+    if (c.type === 'fuse') c._blown = false;
+    if (c.type === 'ne555') c._q555 = 1;
+    if (c.type === 'relay_spdt') c._energized = false;
+  }
   state.simTime = 0;
   state.simError = null;
   state.dcResult = null;

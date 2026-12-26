@@ -511,7 +511,7 @@ function renderCurrentDots() {
   if (!layerDots) return;
   layerDots.innerHTML = '';
   if ((!state.showCurrentDots && !state.showCurrentArrows) || !state.dcResult || state.activeSimMode === 'logic') return;
-  if (!state.simRunning) return;
+  if (!state.simRunning && !state.showCurrentArrows) return;
 
   const nodeV = state.dcResult.nodeVoltages;
   if (!nodeV) return;
