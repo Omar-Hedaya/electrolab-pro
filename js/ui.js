@@ -13,7 +13,7 @@ import { generateACPhasorReport, renderBodePlot } from './acSolver.js';
 import { TEMPLATES } from './templates.js';
 import {
   listProjects, saveProject, openProject, deleteProject,
-  exportCircuitJSON, importCircuitJSON, exportSchematicSVG, exportSchematicPNG, exportSpiceNetlist,
+  exportCircuitJSON, importCircuitJSON, exportSchematicSVG, exportSchematicPNG, printSchematicPDF, exportSpiceNetlist,
 } from './storage.js';
 
 let scopeRef = null;
@@ -576,11 +576,26 @@ function clearAnalyzerOutputs() {
   }
 }
 
-function renderTemplatesList() {
+let activeTplCat = 'all';
+let tplTabsBound = false;
+
+function renderTemplatesList(cat = activeTplCat) {
   const container = document.getElementById('templates-list');
   if (!container) return;
+  if (!tplTabsBound) {
+    tplTabsBound = true;
+    document.querySelectorAll('.tpl-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeTplCat = tab.getAttribute('data-tpl-cat') || 'all';
+        document.querySelectorAll('.tpl-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        renderTemplatesList(activeTplCat);
+      });
+    });
+  }
+  activeTplCat = cat;
   container.innerHTML = '';
-  for (const tpl of TEMPLATES) {
+  const list = cat === 'all' ? TEMPLATES : TEMPLATES.filter((t) => t.category === cat);
+  for (const tpl of list) {
     const btn = document.createElement('button');
     btn.className = 'template-card';
     btn.type = 'button';
@@ -619,8 +634,32 @@ function bindToolsPanel() {
     }
     e.target.value = '';
   });
+  const getPrintOptions = () => ({
+    title: document.getElementById('print-title')?.value?.trim() || '',
+    bgColor: document.getElementById('print-bg')?.value || '#ffffff',
+    strokeColor: document.getElementById('print-stroke')?.value || '#0f172a',
+    wireColor: document.getElementById('print-wire')?.value || '#1d4ed8',
+    showGrid: Boolean(document.getElementById('print-grid')?.checked),
+    showLabels: document.getElementById('print-labels')?.checked !== false,
+  });
+
+  document.querySelectorAll('.swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      const color = btn.getAttribute('data-color');
+      const inp = targetId ? document.getElementById(targetId) : null;
+      if (inp && color) inp.value = color;
+    });
+  });
+
+  document.getElementById('btn-print-pdf')?.addEventListener('click', () => {
+    const opened = printSchematicPDF(getSvgElement(), getPrintOptions());
+    showToast(opened ? 'جاري فتح نافذة الطباعة / PDF' : 'تم تنزيل صفحة طباعة HTML', 'success');
+  });
+
   document.getElementById('btn-export-svg')?.addEventListener('click', () => {
-    exportSchematicSVG(getSvgElement(), state.theme === 'light');
+    const printOpen = Boolean(document.querySelector('.print-settings')?.open);
+    exportSchematicSVG(getSvgElement(), state.theme === 'light', printOpen ? getPrintOptions() : null);
     showToast('تم تصدير SVG', 'success');
   });
   document.getElementById('btn-export-png-dark')?.addEventListener('click', async () => {
@@ -647,7 +686,7 @@ function bindToolsPanel() {
     showToast('تم تصدير ملف SPICE (.cir)', 'success');
   });
   document.getElementById('btn-export-png-light')?.addEventListener('click', async () => {
-    await exportSchematicPNG(getSvgElement(), true);
+    await exportSchematicPNG(getSvgElement(), true, getPrintOptions());
     showToast('تم تصدير PNG للطباعة', 'success');
   });
   document.getElementById('btn-clear-wires')?.addEventListener('click', () => {

@@ -3,6 +3,7 @@
 export const TEMPLATES = [
   {
     id: 'voltage_divider',
+    category: 'dc',
     titleAr: 'مقسم جهد (DC)',
     subEn: 'Voltage Divider + LED',
     data: {
@@ -26,6 +27,7 @@ export const TEMPLATES = [
   },
   {
     id: 'rc_charging',
+    category: 'ac',
     titleAr: 'شحن وتفريغ RC',
     subEn: 'RC Charging/Discharging',
     data: {
@@ -50,6 +52,7 @@ export const TEMPLATES = [
   },
   {
     id: 'bridge_rectifier',
+    category: 'ac',
     titleAr: 'مقوم قنطرة موجة كاملة',
     subEn: 'Full-Wave Bridge Rectifier',
     data: {
@@ -85,6 +88,7 @@ export const TEMPLATES = [
   },
   {
     id: 'half_adder',
+    category: 'logic',
     titleAr: 'جامع نصفي (منطقي)',
     subEn: 'Half Adder (XOR + AND)',
     data: {
@@ -109,6 +113,7 @@ export const TEMPLATES = [
   },
   {
     id: 'jk_latch',
+    category: 'logic',
     titleAr: 'قلاب JK',
     subEn: 'JK Flip-Flop & Clock',
     data: {
@@ -132,6 +137,7 @@ export const TEMPLATES = [
   },
   {
     id: 'ripple_counter',
+    category: 'logic',
     titleAr: 'عداد 4-بت + شاشة 7-Seg',
     subEn: '4-bit Ripple Counter',
     data: {
@@ -154,6 +160,7 @@ export const TEMPLATES = [
   },
   {
     id: 'inverting_opamp',
+    category: 'dc',
     titleAr: 'مكبر عمليات عاكس',
     subEn: 'Inverting Op-Amp Amplifier',
     data: {
@@ -180,6 +187,7 @@ export const TEMPLATES = [
   },
   {
     id: 'ne555_astable',
+    category: 'ac',
     titleAr: 'مذبذب NE555',
     subEn: 'NE555 Astable Blinker',
     data: {
@@ -216,6 +224,7 @@ export const TEMPLATES = [
   },
   {
     id: 'lm7805_psu',
+    category: 'ac',
     titleAr: 'مزود طاقة LM7805 (5V)',
     subEn: 'LM7805 5V Power Supply',
     data: {
@@ -243,6 +252,7 @@ export const TEMPLATES = [
   },
   {
     id: 'bcd_counter_74ls47',
+    category: 'logic',
     titleAr: 'عداد عشري 74LS90 + 74LS47',
     subEn: '4-bit BCD Counter + 74LS47 + 7-Seg',
     data: {

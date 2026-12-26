@@ -312,11 +312,63 @@
       <div class="drawer-body tools-body">
         <section class="tools-section">
           <h3>قوالب الدوائر الجاهزة</h3>
+          <div class="tpl-tabs" role="tablist">
+            <button class="tpl-tab active" data-tpl-cat="all" type="button">الكل</button>
+            <button class="tpl-tab" data-tpl-cat="dc" type="button">دوائر DC</button>
+            <button class="tpl-tab" data-tpl-cat="ac" type="button">AC / قدرة</button>
+            <button class="tpl-tab" data-tpl-cat="logic" type="button">لوجيك ديزاين</button>
+          </div>
           <div id="templates-list" class="templates-grid"></div>
         </section>
 
         <section class="tools-section">
           <h3>تصدير واستيراد</h3>
+          <details class="print-settings">
+            <summary>إعدادات الطباعة / PDF</summary>
+            <div class="print-settings-body">
+              <div class="print-row">
+                <span>عنوان المخطط (اختياري)</span>
+                <input id="print-title" class="text-input" type="text" placeholder="مثال: تجربة مقسم الجهد" />
+              </div>
+              <div class="print-row">
+                <span>لون الخلفية</span>
+                <div class="swatch-group">
+                  <button class="swatch-btn" data-target="print-bg" data-color="#ffffff" style="background:#ffffff" type="button" title="أبيض"></button>
+                  <button class="swatch-btn" data-target="print-bg" data-color="#f8fafc" style="background:#f8fafc" type="button" title="أبيض مطفأ"></button>
+                  <button class="swatch-btn" data-target="print-bg" data-color="#0b1220" style="background:#0b1220" type="button" title="داكن"></button>
+                  <input id="print-bg" type="color" value="#ffffff" />
+                </div>
+              </div>
+              <div class="print-row">
+                <span>لون العناصر</span>
+                <div class="swatch-group">
+                  <button class="swatch-btn" data-target="print-stroke" data-color="#0f172a" style="background:#0f172a" type="button" title="أسود"></button>
+                  <button class="swatch-btn" data-target="print-stroke" data-color="#1e293b" style="background:#1e293b" type="button" title="رمادي داكن"></button>
+                  <button class="swatch-btn" data-target="print-stroke" data-color="#e2e8f0" style="background:#e2e8f0" type="button" title="فاتح"></button>
+                  <input id="print-stroke" type="color" value="#0f172a" />
+                </div>
+              </div>
+              <div class="print-row">
+                <span>لون الأسلاك</span>
+                <div class="swatch-group">
+                  <button class="swatch-btn" data-target="print-wire" data-color="#1d4ed8" style="background:#1d4ed8" type="button" title="أزرق"></button>
+                  <button class="swatch-btn" data-target="print-wire" data-color="#0369a1" style="background:#0369a1" type="button" title="سماوي داكن"></button>
+                  <button class="swatch-btn" data-target="print-wire" data-color="#0f172a" style="background:#0f172a" type="button" title="أسود"></button>
+                  <button class="swatch-btn" data-target="print-wire" data-color="#60a5fa" style="background:#60a5fa" type="button" title="أزرق فاتح"></button>
+                  <input id="print-wire" type="color" value="#1d4ed8" />
+                </div>
+              </div>
+              <label class="print-check">
+                <span>إظهار الشبكة (Grid)</span>
+                <input id="print-grid" type="checkbox" />
+              </label>
+              <label class="print-check">
+                <span>إظهار أسماء العقد والقدرة</span>
+                <input id="print-labels" type="checkbox" checked />
+              </label>
+              <button id="btn-print-pdf" class="primary-btn sm" type="button" style="width:100%;margin-top:4px">طباعة / تصدير PDF</button>
+            </div>
+          </details>
           <div class="action-grid">
             <button id="btn-export-json" class="action-card" type="button">
               <span class="action-title">تصدير JSON</span>
@@ -344,7 +396,7 @@
             </button>
             <button id="btn-export-png-light" class="action-card" type="button">
               <span class="action-title">تصدير PNG للطباعة</span>
-              <span class="action-sub">خلفية بيضاء للتقارير</span>
+              <span class="action-sub">وفق إعدادات الطباعة</span>
             </button>
             <button id="btn-clear-wires" class="action-card danger" type="button">
               <span class="action-title">مسح جميع الأسلاك</span>

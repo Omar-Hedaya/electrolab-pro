@@ -115,7 +115,16 @@ export function importCircuitJSON(file) {
   });
 }
 
-function buildStandaloneSVG(svgElement, lightMode = false) {
+function isLightHex(hex) {
+  const clean = (hex || '#ffffff').replace('#', '');
+  if (clean.length !== 6) return true;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 140;
+}
+
+function buildStandaloneSVG(svgElement, lightMode = false, printOpts = null) {
   const clone = svgElement.cloneNode(true);
   // Compute tight bounding box around components
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -138,19 +147,29 @@ function buildStandaloneSVG(svgElement, lightMode = false) {
   const dots = clone.querySelector('#layer-current-dots');
   if (dots) dots.remove();
 
+  const showLabels = printOpts?.showLabels !== false;
+  if (!showLabels) {
+    clone.querySelector('#layer-nodes')?.remove();
+  }
+
   clone.setAttribute('viewBox', `${minX} ${minY} ${w} ${h}`);
   clone.setAttribute('width', String(w * 2));
   clone.setAttribute('height', String(h * 2));
 
-  // Inline styles so exported SVG/PNG renders crisply everywhere
+  // Resolve colors from custom printOpts or light/dark defaults
+  const bgColor = printOpts?.bgColor || (lightMode ? '#ffffff' : '#0b1220');
+  const isLight = printOpts?.bgColor ? isLightHex(bgColor) : lightMode;
+  const fg = printOpts?.strokeColor || (isLight ? '#0f172a' : '#e2e8f0');
+  const wire = printOpts?.wireColor || (isLight ? '#1d4ed8' : '#60a5fa');
+  const fill = bgColor;
+  const lbl = isLight ? '#0369a1' : '#bae6fd';
+  const val = isLight ? '#334155' : '#cbd5e1';
+  const pwr = isLight ? '#b45309' : '#f59e0b';
+  const gridCol = isLight ? 'rgba(100,116,139,0.22)' : 'rgba(71,85,105,0.4)';
+
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  const fg = lightMode ? '#0f172a' : '#e2e8f0';
-  const fill = lightMode ? '#ffffff' : '#0f172a';
-  const wire = lightMode ? '#1d4ed8' : '#60a5fa';
-  const lbl = lightMode ? '#0369a1' : '#bae6fd';
-  const val = lightMode ? '#334155' : '#cbd5e1';
-  const pwr = lightMode ? '#b45309' : '#f59e0b';
   style.textContent = `
+    text { direction: ltr; unicode-bidi: isolate; }
     .comp-body { stroke: ${fg}; stroke-width: 2; fill: ${fill}; stroke-linecap: round; stroke-linejoin: round; }
     .comp-stroke { stroke: ${fg}; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .comp-fill { fill: ${fg}; stroke: none; }
@@ -160,34 +179,50 @@ function buildStandaloneSVG(svgElement, lightMode = false) {
     .node-dot { fill: ${wire}; }
     .comp-label-ref { fill: ${lbl}; font-family: monospace; font-size: 10px; font-weight: 700; }
     .comp-label-val { fill: ${val}; font-family: monospace; font-size: 9.5px; }
-    .comp-power-readout { fill: ${pwr}; font-family: monospace; font-size: 8.5px; font-weight: 700; }
-    .node-badge-bg { fill: ${lightMode ? '#f1f5f9' : '#0f172a'}; stroke: ${lightMode ? '#cbd5e1' : '#334155'}; stroke-width: 0.8; }
+    .comp-power-readout { fill: ${pwr}; font-family: monospace; font-size: 8.5px; font-weight: 700; ${showLabels ? '' : 'display:none;'} }
+    .node-badge-bg { fill: ${isLight ? '#f1f5f9' : '#0f172a'}; stroke: ${isLight ? '#cbd5e1' : '#334155'}; stroke-width: 0.8; }
     .node-badge-text { fill: ${lbl}; font-family: monospace; font-size: 8.5px; font-weight: 600; }
   `;
   clone.insertBefore(style, clone.firstChild);
+
+  if (printOpts?.showGrid) {
+    const gridG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    gridG.setAttribute('stroke', gridCol);
+    gridG.setAttribute('stroke-width', '0.6');
+    const paths = [];
+    const startX = Math.floor(minX / 20) * 20;
+    const startY = Math.floor(minY / 20) * 20;
+    for (let x = startX; x <= minX + w; x += 20) paths.push(`M${x} ${minY}V${minY + h}`);
+    for (let y = startY; y <= minY + h; y += 20) paths.push(`M${minX} ${y}H${minX + w}`);
+    const gp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    gp.setAttribute('d', paths.join(' '));
+    gridG.appendChild(gp);
+    clone.insertBefore(gridG, clone.firstChild);
+  }
 
   const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   bgRect.setAttribute('x', String(minX));
   bgRect.setAttribute('y', String(minY));
   bgRect.setAttribute('width', String(w));
   bgRect.setAttribute('height', String(h));
-  bgRect.setAttribute('fill', lightMode ? '#ffffff' : '#0b1220');
+  bgRect.setAttribute('fill', bgColor);
   clone.insertBefore(bgRect, clone.firstChild);
 
   const xml = new XMLSerializer().serializeToString(clone);
   return { xml, w: w * 2, h: h * 2 };
 }
 
-export function exportSchematicSVG(svgElement, lightMode = false) {
-  const { xml } = buildStandaloneSVG(svgElement, lightMode);
+export function exportSchematicSVG(svgElement, lightMode = false, printOpts = null) {
+  const { xml } = buildStandaloneSVG(svgElement, lightMode, printOpts);
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
   const filename = `${(state.projectName || 'schematic').replace(/[^\w\-]+/g, '_')}.svg`;
   triggerDownload(blob, filename);
 }
 
-export function exportSchematicPNG(svgElement, lightMode = false) {
+export function exportSchematicPNG(svgElement, lightMode = false, printOpts = null) {
   return new Promise((resolve) => {
-    const { xml, w, h } = buildStandaloneSVG(svgElement, lightMode);
+    const { xml, w, h } = buildStandaloneSVG(svgElement, lightMode, printOpts);
+    const bgFill = printOpts?.bgColor || (lightMode ? '#ffffff' : '#0b1220');
     const img = new Image();
     const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
     img.onload = () => {
@@ -195,7 +230,7 @@ export function exportSchematicPNG(svgElement, lightMode = false) {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = lightMode ? '#ffffff' : '#0b1220';
+      ctx.fillStyle = bgFill;
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
@@ -210,6 +245,60 @@ export function exportSchematicPNG(svgElement, lightMode = false) {
     };
     img.src = url;
   });
+}
+
+export function printSchematicPDF(svgElement, printOpts = {}) {
+  const { xml } = buildStandaloneSVG(svgElement, true, printOpts);
+  const title = (printOpts.title || state.projectName || 'ElectroLab Pro Schematic').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const bgColor = printOpts.bgColor || '#ffffff';
+  const textCol = isLightHex(bgColor) ? '#0f172a' : '#f1f5f9';
+  const subCol = isLightHex(bgColor) ? '#475569' : '#94a3b8';
+
+  const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"/>
+  <title>${title}</title>
+  <style>
+    @page { margin: 12mm; size: auto; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px;
+      background: ${bgColor}; color: ${textCol};
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .hdr { width: 100%; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+    .hdr h1 { margin: 0; font-size: 18px; }
+    .hdr span { font-size: 11px; color: ${subCol}; direction: ltr; }
+    .svg-wrap { width: 100%; text-align: center; }
+    .svg-wrap svg { width: 100%; max-width: 100%; height: auto; max-height: 82vh; }
+    @media print {
+      body { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>${title}</h1>
+    <span>ElectroLab Pro · ${new Date().toLocaleDateString()}</span>
+  </div>
+  <div class="svg-wrap">${xml}</div>
+  <script>window.onload = () => setTimeout(() => window.print(), 250);</script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank');
+  if (win) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    return true;
+  }
+  // Fallback if popup blocked: download standalone printable HTML
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  triggerDownload(blob, `${(state.projectName || 'schematic').replace(/[^\w\-]+/g, '_')}_print.html`);
+  return false;
 }
 
 function triggerDownload(blob, filename) {
