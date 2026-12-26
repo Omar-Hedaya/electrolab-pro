@@ -226,6 +226,16 @@ function getCompSimInfo(comp) {
       const rated = Math.max(0.05, Number(comp.params?.ratedPower) || 0.5);
       info.glow = Math.max(0, Math.min(1, Math.abs(r.power || 0) / rated));
     }
+    if (comp.type === 'buzzer') {
+      const vth = Number(comp.params?.vThreshold) || 3;
+      info.active = Math.abs(r.voltage || 0) >= vth;
+    }
+    if (comp.type === 'fuse') {
+      info.blown = Boolean(comp._blown);
+    }
+    if (comp.type === 'relay_spdt') {
+      info.energized = Boolean(comp._energized);
+    }
     if (comp.type === 'voltmeter') {
       const vp = dc.nodeVoltages.get(state.netlist.pinToNet.get(pinKey(comp.id, '+'))) ?? 0;
       const vn = dc.nodeVoltages.get(state.netlist.pinToNet.get(pinKey(comp.id, '-'))) ?? 0;
@@ -358,8 +368,8 @@ function renderComponents() {
       const rotMod = ((comp.rotation || 0) % 180 + 180) % 180;
       const isVertical = nativelyVertical ? rotMod === 0 : rotMod !== 0;
 
-      const isVeryTallIC = comp.type === 'dec_3to8' || comp.type === 'adder_4bit' || comp.type === 'comp_4bit' || comp.type === 'bcd_7seg' || comp.type === 'mux_8to1' || comp.type === 'enc_8to3';
-      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'counter_bcd' || comp.type === 'seven_seg' || comp.type === 'shift_reg' || comp.type === 'dec_2to4' || comp.type === 'mux_4to1' || comp.type === 'dip_switch4' || comp.type === 'ne555';
+      const isVeryTallIC = comp.type === 'dec_3to8' || comp.type === 'adder_4bit' || comp.type === 'comp_4bit' || comp.type === 'bcd_7seg' || comp.type === 'mux_8to1' || comp.type === 'enc_8to3' || comp.type === 'ic_74ls161';
+      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'counter_bcd' || comp.type === 'seven_seg' || comp.type === 'shift_reg' || comp.type === 'dec_2to4' || comp.type === 'mux_4to1' || comp.type === 'dip_switch4' || comp.type === 'ne555' || comp.type === 'ic_74ls75' || comp.type === 'ic_74ls155' || comp.type === 'hex_keypad';
       const isFlipFlop = comp.type === 'ff_d' || comp.type === 'ff_jk' || comp.type === 'ff_t';
       const isDepSource = comp.type === 'vcvs' || comp.type === 'vccs' || comp.type === 'ccvs' || comp.type === 'cccs';
       const isCircleBody = nativelyVertical || comp.type === 'ammeter' || comp.type === 'wattmeter' || comp.type === 'npn' || comp.type === 'pnp';
@@ -489,18 +499,18 @@ function renderNodeBadges() {
 }
 
 export function stepCurrentDotAnimation(dtSec) {
-  if (!state.showCurrentDots || !state.simRunning || state.activeSimMode === 'logic') {
+  if ((!state.showCurrentDots && !state.showCurrentArrows) || state.activeSimMode === 'logic') {
     if (layerDots) layerDots.innerHTML = '';
     return;
   }
-  animPhase = (animPhase + dtSec * 1.4) % 1;
+  if (state.simRunning) animPhase = (animPhase + dtSec * 1.4) % 1;
   renderCurrentDots();
 }
 
 function renderCurrentDots() {
   if (!layerDots) return;
   layerDots.innerHTML = '';
-  if (!state.showCurrentDots || !state.dcResult || state.activeSimMode === 'logic') return;
+  if ((!state.showCurrentDots && !state.showCurrentArrows) || !state.dcResult || state.activeSimMode === 'logic') return;
   if (!state.simRunning) return;
 
   const nodeV = state.dcResult.nodeVoltages;
@@ -534,15 +544,31 @@ function renderCurrentDots() {
     }
     if (totalLen < 24) continue;
 
-    const spacing = 36;
-    const offset = ((animPhase * speed * dir) % 1 + 1) % 1;
-    for (let d = offset * spacing; d < totalLen; d += spacing) {
-      const seg = segs.find((s) => d >= s.start && d <= s.start + s.len);
-      if (!seg) continue;
-      const t = (d - seg.start) / seg.len;
-      const x = seg.a.x + (seg.b.x - seg.a.x) * t;
-      const y = seg.a.y + (seg.b.y - seg.a.y) * t;
-      layerDots.appendChild(el('circle', { cx: x, cy: y, r: 2.8, class: 'current-dot' }));
+    if (state.showCurrentDots && state.simRunning) {
+      const spacing = 36;
+      const offset = ((animPhase * speed * dir) % 1 + 1) % 1;
+      for (let d = offset * spacing; d < totalLen; d += spacing) {
+        const seg = segs.find((s) => d >= s.start && d <= s.start + s.len);
+        if (!seg) continue;
+        const t = (d - seg.start) / seg.len;
+        const x = seg.a.x + (seg.b.x - seg.a.x) * t;
+        const y = seg.a.y + (seg.b.y - seg.a.y) * t;
+        layerDots.appendChild(el('circle', { cx: x, cy: y, r: 2.8, class: 'current-dot' }));
+      }
+    }
+    if (state.showCurrentArrows) {
+      const midDist = totalLen / 2;
+      const seg = segs.find((s) => midDist >= s.start && midDist <= s.start + s.len) || segs[0];
+      const t = seg.len > 0 ? (midDist - seg.start) / seg.len : 0.5;
+      const mx = seg.a.x + (seg.b.x - seg.a.x) * t;
+      const my = seg.a.y + (seg.b.y - seg.a.y) * t;
+      const ang = Math.atan2(dir * (seg.b.y - seg.a.y), dir * (seg.b.x - seg.a.x)) * 180 / Math.PI;
+      const arrowG = el('g', { transform: `translate(${mx},${my}) rotate(${ang})` });
+      arrowG.appendChild(el('polygon', { points: '5,0 -4,-3.5 -4,3.5', fill: '#facc15', stroke: '#0b1220', 'stroke-width': '0.6' }));
+      layerDots.appendChild(arrowG);
+      const lbl = el('text', { x: mx, y: my - 7, 'text-anchor': 'middle', class: 'comp-power-readout' });
+      lbl.textContent = formatEng(mag, 'A', 1);
+      layerDots.appendChild(lbl);
     }
   }
 }
@@ -810,6 +836,10 @@ function onPointerUp(e) {
           renderAll();
         } else if (comp.type === 'switch_spdt') {
           comp.params.position = comp.params.position ? 0 : 1;
+          pushHistory();
+          renderAll();
+        } else if (comp.type === 'hex_keypad') {
+          comp.params.value = ((Number(comp.params.value) || 0) + 1) & 15;
           pushHistory();
           renderAll();
         } else if (comp.type === 'logic_in') {

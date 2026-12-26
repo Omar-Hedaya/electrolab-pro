@@ -278,3 +278,63 @@ export function renderNodesTable(netlist, dcResult, logicResult, mode) {
   html += `</tbody></table>`;
   return html;
 }
+
+
+// Electrical Rules Check (ERC)
+export function runERC(components, netlist, componentDefs) {
+  const warnings = [];
+  const { pinToNet, nets } = netlist;
+  const getNet = (cid, pid) => pinToNet.get(pinKey(cid, pid));
+
+  const hasAnalog = components.some((c) => {
+    const cat = componentDefs[c.type]?.category;
+    return cat === 'passive' || cat === 'semiconductor';
+  });
+  const hasGnd = components.some((c) => c.type === 'gnd');
+
+  // 1. Missing GND in analog circuits
+  if (hasAnalog && !hasGnd) {
+    warnings.push({ level: 'error', msg: 'Missing Ground (GND) in analog circuit.' });
+  }
+
+  // 2. Floating / unconnected pins
+  for (const c of components) {
+    const def = componentDefs[c.type];
+    if (!def || c.type === 'gnd') continue;
+    for (const p of def.pins) {
+      const nid = getNet(c.id, p.id);
+      const net = nets.find((n) => n.id === nid);
+      if (net && net.pins.length === 1) {
+        warnings.push({ level: 'warn', msg: `Floating pin: ${c.ref}.${p.id} (unconnected)` });
+      }
+    }
+  }
+
+  // 3. Direct short-circuit across ideal voltage source
+  for (const c of components) {
+    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse') {
+      const np = getNet(c.id, '+');
+      const nn = getNet(c.id, '-');
+      if (np != null && np === nn) {
+        warnings.push({ level: 'error', msg: `Short-circuit across ideal source ${c.ref} (+ and − on same net).` });
+      }
+    }
+  }
+
+  // 4. Direct LED connection to voltage source without a series resistor
+  const vSources = components.filter((c) => c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse');
+  for (const led of components) {
+    if (led.type !== 'led') continue;
+    const na = getNet(led.id, 'a');
+    const nk = getNet(led.id, 'k');
+    for (const vs of vSources) {
+      const vp = getNet(vs.id, '+');
+      const vn = getNet(vs.id, '-');
+      if ((na === vp && nk === vn) || (na === vn && nk === vp)) {
+        warnings.push({ level: 'error', msg: `${led.ref} is connected directly across ${vs.ref} without a series resistor!` });
+      }
+    }
+  }
+
+  return warnings;
+}

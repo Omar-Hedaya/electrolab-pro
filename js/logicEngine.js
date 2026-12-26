@@ -86,6 +86,11 @@ export class LogicEngine {
         for (let i = 0; i < 4; i++) {
           setNetVal(c.id, `q${i}`, c.params?.[`b${i}`] ? 1 : 0);
         }
+      } else if (c.type === 'hex_keypad') {
+        const hv = (Number(c.params?.value) || 0) & 15;
+        for (let i = 0; i < 4; i++) {
+          setNetVal(c.id, `q${i}`, (hv >> i) & 1);
+        }
       } else if (c.type === 'clock') {
         const val = c.params?.value ? 1 : 0;
         setNetVal(c.id, 'out', val);
@@ -359,6 +364,73 @@ export class LogicEngine {
             if (setNetVal(c.id, 'q1', (st.count >> 1) & 1)) changed = true;
             if (setNetVal(c.id, 'q2', (st.count >> 2) & 1)) changed = true;
             if (setNetVal(c.id, 'q3', (st.count >> 3) & 1)) changed = true;
+            break;
+          }
+          case 'ic_74ls161': {
+            const st = this.compStates.get(c.id) || { count: 0, prevClk: 0 };
+            const clk = getNetVal(c.id, 'clk');
+            const clr = getNetVal(c.id, 'clr');
+            const ld = getNetVal(c.id, 'ld');
+            const en = getNetVal(c.id, 'en');
+            if (clr === 1) {
+              st.count = 0;
+            } else if (clk === 1 && st.prevClk === 0) {
+              if (ld === 1) {
+                let dVal = 0;
+                for (let i = 0; i < 4; i++) {
+                  if (getNetVal(c.id, `d${i}`) === 1) dVal |= (1 << i);
+                }
+                st.count = dVal & 0x0f;
+              } else if (en === 1 || en === 'X') {
+                st.count = (st.count + 1) & 0x0f;
+              }
+            }
+            st.prevClk = clk === 1 ? 1 : 0;
+            this.compStates.set(c.id, st);
+            for (let i = 0; i < 4; i++) {
+              if (setNetVal(c.id, `q${i}`, (st.count >> i) & 1)) changed = true;
+            }
+            const rco = (st.count === 15 && en === 1) ? 1 : 0;
+            if (setNetVal(c.id, 'rco', rco)) changed = true;
+            break;
+          }
+          case 'ic_74ls75': {
+            const st = this.compStates.get(c.id) || { q: [0, 0, 0, 0] };
+            const en = getNetVal(c.id, 'en');
+            if (en === 1) {
+              for (let i = 0; i < 4; i++) {
+                const dv = getNetVal(c.id, `d${i}`);
+                if (dv === 0 || dv === 1) st.q[i] = dv;
+              }
+            }
+            this.compStates.set(c.id, st);
+            for (let i = 0; i < 4; i++) {
+              if (setNetVal(c.id, `q${i}`, st.q[i])) changed = true;
+            }
+            break;
+          }
+          case 'ic_74ls155': {
+            const d = getNetVal(c.id, 'd');
+            const s0 = getNetVal(c.id, 's0');
+            const s1 = getNetVal(c.id, 's1');
+            if ((s0 === 0 || s0 === 1) && (s1 === 0 || s1 === 1)) {
+              const sel = (s1 << 1) | s0;
+              for (let i = 0; i < 4; i++) {
+                const out = i === sel ? (d === 1 ? 1 : d === 0 ? 0 : 'X') : 0;
+                if (setNetVal(c.id, `y${i}`, out)) changed = true;
+              }
+            } else {
+              for (let i = 0; i < 4; i++) {
+                if (setNetVal(c.id, `y${i}`, 'X')) changed = true;
+              }
+            }
+            break;
+          }
+          case 'ic_tristate': {
+            const en = getNetVal(c.id, 'en');
+            const inp = getNetVal(c.id, 'in');
+            const out = en === 1 ? inp : 'X';
+            if (setNetVal(c.id, 'out', out)) changed = true;
             break;
           }
           default:

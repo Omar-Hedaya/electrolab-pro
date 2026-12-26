@@ -85,6 +85,16 @@ export function diodeCompanion(vd, vf = 0.7, vz = null) {
   return { id, gd, ieq };
 }
 
+export function ldrResistance(lightPct = 50) {
+  const l = Math.max(0, Math.min(100, Number(lightPct) ?? 50));
+  return Math.max(10, 100000 * Math.pow(200 / 100000, l / 100));
+}
+
+export function ntcResistance(tempC = 25) {
+  const tK = (Number(tempC) ?? 25) + 273.15;
+  return Math.max(10, 10000 * Math.exp(3950 * (1 / tK - 1 / 298.15)));
+}
+
 export function solveMNA({
   components,
   netlist,
@@ -112,7 +122,7 @@ export function solveMNA({
   // Identify voltage-like branches (need extra MNA current rows)
   let numV = 0;
   for (const c of components) {
-    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp' || c.type === 'vcvs' || c.type === 'cccs' || c.type === 'reg_7805' || c.type === 'reg_7812' || c.type === 'reg_lm317' || c.type === 'ne555') {
+    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp' || c.type === 'vcvs' || c.type === 'cccs' || c.type === 'reg_7805' || c.type === 'reg_7812' || c.type === 'reg_lm317' || c.type === 'ne555' || c.type === 'transformer' || c.type === 'comp_lm393') {
       numV += 1;
     } else if (c.type === 'ccvs') {
       numV += 2; // sense branch + controlled voltage output
@@ -503,6 +513,63 @@ export function solveMNA({
           stampG(nDis, nGnd, c._q555 ? 1e-8 : 1 / 10);
           break;
         }
+        case 'ldr': {
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / ldrResistance(p.light));
+          break;
+        }
+        case 'ntc': {
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / ntcResistance(p.temp));
+          break;
+        }
+        case 'buzzer': {
+          const R = Math.max(10, Number(p.resistance) || 100);
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'fuse': {
+          const R = c._blown ? 1e9 : 0.05;
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'relay_spdt': {
+          const coilR = Math.max(10, Number(p.coilR) || 100);
+          const tripI = Math.max(0.001, Number(p.tripCurrent) || 0.02);
+          const nc1 = getNet(c.id, 'c1');
+          const nc2 = getNet(c.id, 'c2');
+          stampG(nc1, nc2, 1 / coilR);
+          const iCoil = Math.abs(((vGuess.get(nc1) ?? 0) - (vGuess.get(nc2) ?? 0)) / coilR);
+          const energized = iCoil >= tripI;
+          c._energized = energized;
+          const nCom = getNet(c.id, 'com');
+          stampG(nCom, getNet(c.id, 'no'), 1 / (energized ? 0.05 : 1e9));
+          stampG(nCom, getNet(c.id, 'nc'), 1 / (energized ? 1e9 : 0.05));
+          break;
+        }
+        case 'transformer': {
+          // Ideal transformer: V(s1)-V(s2) - (1/ratio)*(V(p1)-V(p2)) = 0
+          // Primary current coupling: I_p = -(1/ratio)*I_s
+          const ratio = Math.max(0.05, Number(p.ratio) || 10);
+          const invN = 1 / ratio;
+          const row = numNodes + vIdx++;
+          const ip1 = netToIdx.get(getNet(c.id, 'p1'));
+          const ip2 = netToIdx.get(getNet(c.id, 'p2'));
+          const is1 = netToIdx.get(getNet(c.id, 's1'));
+          const is2 = netToIdx.get(getNet(c.id, 's2'));
+          if (is1 != null) { A[is1][row] += 1; A[row][is1] += 1; }
+          if (is2 != null) { A[is2][row] -= 1; A[row][is2] -= 1; }
+          if (ip1 != null) { A[ip1][row] -= invN; A[row][ip1] -= invN; }
+          if (ip2 != null) { A[ip2][row] += invN; A[row][ip2] += invN; }
+          z[row] = 0;
+          break;
+        }
+        case 'comp_lm393': {
+          const vP = vGuess.get(getNet(c.id, '+')) ?? 0;
+          const vN = vGuess.get(getNet(c.id, '-')) ?? 0;
+          const vHigh = Number(p.vHigh) || 5;
+          const vOut = vP >= vN ? vHigh : 0;
+          stampV(vIdx++, getNet(c.id, 'out'), 0, vOut);
+          break;
+        }
         default:
           break;
       }
@@ -628,6 +695,34 @@ export function solveMNA({
       voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
       current = voltage / (p.closed ? 0.01 : 1e9);
       power = voltage * current;
+    } else if (c.type === 'ldr' || c.type === 'ntc' || c.type === 'buzzer') {
+      const R = c.type === 'ldr' ? ldrResistance(p.light) : c.type === 'ntc' ? ntcResistance(p.temp) : Math.max(10, Number(p.resistance) || 100);
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / R;
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'fuse') {
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / (c._blown ? 1e9 : 0.05);
+      power = Math.abs(voltage * current);
+      if (!c._blown && Math.abs(current) > (Number(p.maxCurrent) || 0.1)) {
+        c._blown = true;
+      }
+    } else if (c.type === 'relay_spdt') {
+      const coilR = Math.max(10, Number(p.coilR) || 100);
+      voltage = (nodeVoltages.get(getNet(c.id, 'c1')) ?? 0) - (nodeVoltages.get(getNet(c.id, 'c2')) ?? 0);
+      current = voltage / coilR;
+      power = Math.abs(voltage * current);
+      c._energized = Math.abs(current) >= (Number(p.tripCurrent) || 0.02);
+    } else if (c.type === 'transformer') {
+      const iSec = sol[numNodes + vIdx++] ?? 0;
+      current = -iSec;
+      voltage = (nodeVoltages.get(getNet(c.id, 's1')) ?? 0) - (nodeVoltages.get(getNet(c.id, 's2')) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'comp_lm393') {
+      const iBranch = sol[numNodes + vIdx++] ?? 0;
+      current = -iBranch;
+      voltage = nodeVoltages.get(getNet(c.id, 'out')) ?? 0;
+      power = Math.abs(voltage * current);
     } else if (c.type === 'i_dc') {
       current = Number(p.current) || 0;
       voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);

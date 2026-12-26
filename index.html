@@ -330,6 +330,14 @@
               <span class="action-title">تصدير PNG داكن</span>
               <span class="action-sub">دقة عالية</span>
             </button>
+            <button id="btn-run-erc" class="action-card" type="button">
+              <span class="action-title">فحص الأخطاء (ERC)</span>
+              <span class="action-sub">أرضي، أطراف عائمة، LED</span>
+            </button>
+            <button id="btn-export-spice" class="action-card" type="button">
+              <span class="action-title">تصدير SPICE (.cir)</span>
+              <span class="action-sub">متوافق مع LTspice</span>
+            </button>
             <button id="btn-export-png-light" class="action-card" type="button">
               <span class="action-title">تصدير PNG للطباعة</span>
               <span class="action-sub">خلفية بيضاء للتقارير</span>
@@ -343,6 +351,7 @@
               <span class="action-sub">بدء دائرة فارغة</span>
             </button>
           </div>
+          <div id="erc-results" class="analyzer-output ltr hidden" style="margin-top:10px;max-height:180px"></div>
           <input id="file-import-json" type="file" accept=".json,application/json" class="hidden" />
         </section>
 
@@ -362,6 +371,10 @@
           <div class="settings-row">
             <span>إظهار قيم التيار المتحركة</span>
             <input id="toggle-current-dots" type="checkbox" checked />
+          </div>
+          <div class="settings-row">
+            <span>إظهار اتجاه التيار</span>
+            <input id="toggle-current-arrows" type="checkbox" />
           </div>
           <div class="settings-row">
             <span>محاذاة للشبكة (Snap)</span>

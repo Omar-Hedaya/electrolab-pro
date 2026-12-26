@@ -221,3 +221,75 @@ function triggerDownload(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
+
+
+export function generateSpiceNetlist(components, netlist, mode = 'dc') {
+  const { pinToNet } = netlist;
+  const n = (cid, pid) => {
+    const id = pinToNet.get(`${cid}:${pid}`);
+    return id == null ? 0 : id;
+  };
+  const lines = [
+    `* ElectroLab Pro SPICE Netlist: ${state.projectName || 'Circuit'}`,
+    `* Generated: ${new Date().toISOString()}`,
+    '',
+  ];
+
+  for (const c of components) {
+    const p = c.params || {};
+    const ref = (c.ref || c.id).replace(/\s+/g, '_');
+    switch (c.type) {
+      case 'resistor':
+        lines.push(`R_${ref} ${n(c.id,'1')} ${n(c.id,'2')} ${Number(p.resistance)||1000}`);
+        break;
+      case 'capacitor':
+        lines.push(`C_${ref} ${n(c.id,'1')} ${n(c.id,'2')} ${Number(p.capacitance)||1e-6}`);
+        break;
+      case 'inductor':
+        lines.push(`L_${ref} ${n(c.id,'1')} ${n(c.id,'2')} ${Number(p.inductance)||1e-3}`);
+        break;
+      case 'v_dc':
+        lines.push(`V_${ref} ${n(c.id,'+')} ${n(c.id,'-')} DC ${Number(p.voltage)||0}`);
+        break;
+      case 'v_ac':
+        lines.push(`V_${ref} ${n(c.id,'+')} ${n(c.id,'-')} SINE(${Number(p.offset)||0} ${Number(p.amplitude)||1} ${Number(p.frequency)||60})`);
+        break;
+      case 'i_dc':
+        lines.push(`I_${ref} ${n(c.id,'-')} ${n(c.id,'+')} DC ${Number(p.current)||0}`);
+        break;
+      case 'diode':
+      case 'led':
+      case 'zener':
+        lines.push(`D_${ref} ${n(c.id,'a')} ${n(c.id,'k')} D_${c.type.toUpperCase()}`);
+        break;
+      case 'vcvs':
+        lines.push(`E_${ref} ${n(c.id,'+')} ${n(c.id,'-')} ${n(c.id,'cp')} ${n(c.id,'cn')} ${Number(p.gain)||1}`);
+        break;
+      case 'vccs':
+        lines.push(`G_${ref} ${n(c.id,'+')} ${n(c.id,'-')} ${n(c.id,'cp')} ${n(c.id,'cn')} ${Number(p.gm)||0.01}`);
+        break;
+      case 'ccvs':
+        lines.push(`V_SENSE_${ref} ${n(c.id,'cp')} ${n(c.id,'cn')} 0`);
+        lines.push(`H_${ref} ${n(c.id,'+')} ${n(c.id,'-')} V_SENSE_${ref} ${Number(p.rm)||1000}`);
+        break;
+      case 'cccs':
+        lines.push(`V_SENSE_${ref} ${n(c.id,'cp')} ${n(c.id,'cn')} 0`);
+        lines.push(`F_${ref} ${n(c.id,'+')} ${n(c.id,'-')} V_SENSE_${ref} ${Number(p.alpha)||1}`);
+        break;
+      default:
+        break;
+    }
+  }
+
+  lines.push('');
+  lines.push(mode === 'transient' ? '.tran 0.2m 50m' : '.op');
+  lines.push('.end');
+  return lines.join('\n') + '\n';
+}
+
+export function exportSpiceNetlist(components, netlist, mode = 'dc') {
+  const txt = generateSpiceNetlist(components, netlist, mode);
+  const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+  const filename = `${(state.projectName || 'circuit').replace(/[^\w\-]+/g, '_')}.cir`;
+  triggerDownload(blob, filename);
+}

@@ -7,13 +7,13 @@ import {
   cancelWireDraft, resetZoom, renderAll, getSvgElement, fitCircuitToView,
 } from './canvas.js';
 import {
-  generateKCLKVLEquations, calculateTheveninNorton, generateTruthTable, renderNodesTable,
+  generateKCLKVLEquations, calculateTheveninNorton, generateTruthTable, renderNodesTable, runERC,
 } from './analyzers.js';
 import { generateACPhasorReport, renderBodePlot } from './acSolver.js';
 import { TEMPLATES } from './templates.js';
 import {
   listProjects, saveProject, openProject, deleteProject,
-  exportCircuitJSON, importCircuitJSON, exportSchematicSVG, exportSchematicPNG,
+  exportCircuitJSON, importCircuitJSON, exportSchematicSVG, exportSchematicPNG, exportSpiceNetlist,
 } from './storage.js';
 
 let scopeRef = null;
@@ -371,6 +371,41 @@ export function openPropsInspector(compId) {
     body.appendChild(row);
   }
 
+  // Component Swap (keeps existing wires attached)
+  const SWAP_GROUPS = [
+    ['resistor', 'ldr', 'ntc', 'lamp', 'fuse', 'buzzer', 'push_btn'],
+    ['diode', 'zener', 'led'],
+    ['npn', 'pnp'],
+    ['nmos', 'pmos'],
+    ['gate_and', 'gate_or', 'gate_nand', 'gate_nor', 'gate_xor', 'gate_xnor'],
+    ['ff_d', 'ff_t'],
+    ['reg_7805', 'reg_7812'],
+    ['counter_4bit', 'counter_bcd'],
+  ];
+  const group = SWAP_GROUPS.find((g) => g.includes(comp.type));
+  if (group) {
+    const swapRow = document.createElement('div');
+    swapRow.className = 'prop-row';
+    const opts = group.map((t) => {
+      const d = COMPONENT_DEFS[t];
+      return `<option value="${t}" ${t === comp.type ? 'selected' : ''}>${d?.nameEn || t} (${d?.nameAr || ''})</option>`;
+    }).join('');
+    swapRow.innerHTML = `<label><span>تبديل العنصر (مع حفظ الأسلاك)</span></label><select class="ltr">${opts}</select>`;
+    swapRow.querySelector('select').addEventListener('change', (e) => {
+      const nextType = e.target.value;
+      const nextDef = COMPONENT_DEFS[nextType];
+      if (!nextDef || nextType === comp.type) return;
+      comp.type = nextType;
+      comp.params = structuredClone(nextDef.defaults || {});
+      pushHistory();
+      renderAll();
+      simCallbacks?.onCircuitEdited();
+      openPropsInspector(comp.id);
+      showToast(`تم تبديل العنصر إلى ${nextDef.nameEn}`);
+    });
+    body.appendChild(swapRow);
+  }
+
   // Quick actions inside inspector
   const actRow = document.createElement('div');
   actRow.className = 'prop-actions';
@@ -559,6 +594,25 @@ function bindToolsPanel() {
     await exportSchematicPNG(getSvgElement(), false);
     showToast('تم تصدير PNG الداكن', 'success');
   });
+  document.getElementById('btn-run-erc')?.addEventListener('click', () => {
+    const box = document.getElementById('erc-results');
+    if (!box) return;
+    const issues = runERC(state.components, state.netlist, COMPONENT_DEFS);
+    box.classList.remove('hidden');
+    if (issues.length === 0) {
+      box.innerHTML = `<div class="eq-card" style="border-color:var(--success)"><h4>ERC Passed ✓</h4><div class="eq-line">No electrical rule violations found.</div></div>`;
+      showToast('فحص ERC سليم ✓', 'success');
+    } else {
+      box.innerHTML = `<div class="eq-card"><h4>ERC Findings (${issues.length})</h4>` +
+        issues.map((it) => `<div class="eq-line" style="color:${it.level === 'error' ? 'var(--danger)' : 'var(--warning)'}">[${it.level.toUpperCase()}] ${it.msg}</div>`).join('') +
+        `</div>`;
+      showToast(`تم العثور على ${issues.length} ملاحظة`, 'error');
+    }
+  });
+  document.getElementById('btn-export-spice')?.addEventListener('click', () => {
+    exportSpiceNetlist(state.components, state.netlist, state.activeSimMode);
+    showToast('تم تصدير ملف SPICE (.cir)', 'success');
+  });
   document.getElementById('btn-export-png-light')?.addEventListener('click', async () => {
     await exportSchematicPNG(getSvgElement(), true);
     showToast('تم تصدير PNG للطباعة', 'success');
@@ -594,6 +648,10 @@ function bindToolsPanel() {
   });
   document.getElementById('toggle-current-dots')?.addEventListener('change', (e) => {
     state.showCurrentDots = e.target.checked;
+    renderAll();
+  });
+  document.getElementById('toggle-current-arrows')?.addEventListener('change', (e) => {
+    state.showCurrentArrows = e.target.checked;
     renderAll();
   });
   document.getElementById('toggle-snap')?.addEventListener('change', (e) => {

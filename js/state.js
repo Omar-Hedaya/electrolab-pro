@@ -14,6 +14,7 @@ export const state = {
   snapToGrid: true,
   showNodeLabels: true,
   showCurrentDots: true,
+  showCurrentArrows: false,
   integrationMethod: 'trapezoidal', // 'trapezoidal' | 'backward_euler'
   simModeSetting: 'auto', // 'auto' | 'dc' | 'transient' | 'logic'
   activeSimMode: 'dc',

@@ -1635,6 +1635,388 @@ export const COMPONENT_DEFS = {
       `;
     },
   },
+
+  // ========== v1.3.0 NEW DIGITAL LOGIC ICs ==========
+  ic_74ls161: {
+    type: 'ic_74ls161',
+    category: 'digital',
+    refPrefix: 'CNT',
+    nameEn: '74LS161 Counter',
+    nameAr: 'عداد متزامن 4-بت',
+    partNumber: '74LS161',
+    pins: [
+      { id: 'clk', x: -40, y: -70, label: 'CLK' },
+      { id: 'clr', x: -40, y: -50, label: 'CLR' },
+      { id: 'ld', x: -40, y: -30, label: 'LD' },
+      { id: 'en', x: -40, y: -10, label: 'EN' },
+      { id: 'd0', x: -40, y: 10, label: 'D0' },
+      { id: 'd1', x: -40, y: 30, label: 'D1' },
+      { id: 'd2', x: -40, y: 50, label: 'D2' },
+      { id: 'd3', x: -40, y: 70, label: 'D3' },
+      { id: 'q0', x: 40, y: -40, label: 'Q0' },
+      { id: 'q1', x: 40, y: -20, label: 'Q1' },
+      { id: 'q2', x: 40, y: 0, label: 'Q2' },
+      { id: 'q3', x: 40, y: 20, label: 'Q3' },
+      { id: 'rco', x: 40, y: 40, label: 'RCO' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: (_p, s) => s?.count != null ? `=${s.count}` : '0-15',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-82" width="68" height="164" rx="5"/>
+      ${['CLK','CLR','LD','EN','D0','D1','D2','D3'].map((lbl, i) => {
+        const y = -70 + i * 20;
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      ${['Q0','Q1','Q2','Q3','RCO'].map((lbl, i) => {
+        const y = -40 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="6.6" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.2" font-family="monospace" font-weight="700">161</text>
+    `,
+  },
+
+  ic_74ls75: {
+    type: 'ic_74ls75',
+    category: 'digital',
+    refPrefix: 'LCH',
+    nameEn: '74LS75 D Latch',
+    nameAr: 'ماسك D رباعي شفاف',
+    partNumber: '74LS75',
+    pins: [
+      { id: 'd0', x: -40, y: -40, label: 'D0' },
+      { id: 'd1', x: -40, y: -20, label: 'D1' },
+      { id: 'd2', x: -40, y: 0, label: 'D2' },
+      { id: 'd3', x: -40, y: 20, label: 'D3' },
+      { id: 'en', x: -40, y: 40, label: 'E' },
+      { id: 'q0', x: 40, y: -30, label: 'Q0' },
+      { id: 'q1', x: 40, y: -10, label: 'Q1' },
+      { id: 'q2', x: 40, y: 10, label: 'Q2' },
+      { id: 'q3', x: 40, y: 30, label: 'Q3' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '74LS75',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-54" width="68" height="108" rx="5"/>
+      ${['D0','D1','D2','D3','E'].map((lbl, i) => {
+        const y = -40 + i * 20;
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="7" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      ${['Q0','Q1','Q2','Q3'].map((lbl, i) => {
+        const y = -30 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.5" font-family="monospace" font-weight="700">L75</text>
+    `,
+  },
+
+  ic_74ls155: {
+    type: 'ic_74ls155',
+    category: 'digital',
+    refPrefix: 'DMX',
+    nameEn: 'DEMUX 1:4',
+    nameAr: 'موزع إشارة 1:4',
+    partNumber: '74LS155',
+    pins: [
+      { id: 'd', x: -40, y: -20, label: 'D' },
+      { id: 's0', x: -40, y: 0, label: 'S0' },
+      { id: 's1', x: -40, y: 20, label: 'S1' },
+      { id: 'y0', x: 40, y: -30, label: 'Y0' },
+      { id: 'y1', x: 40, y: -10, label: 'Y1' },
+      { id: 'y2', x: 40, y: 10, label: 'Y2' },
+      { id: 'y3', x: 40, y: 30, label: 'Y3' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '1:4',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-34" y2="0"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      ${[0,1,2,3].map((i) => {
+        const y = -30 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Y${i}</text>`;
+      }).join('')}
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">D</text>
+      <text x="-29" y="3" fill="var(--comp-stroke)" font-size="7" font-family="monospace">S0</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="7" font-family="monospace">S1</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.8" font-family="monospace" font-weight="700">1:4</text>
+    `,
+  },
+
+  ic_tristate: {
+    type: 'ic_tristate',
+    category: 'digital',
+    refPrefix: 'BUF',
+    nameEn: 'Tri-State Buffer',
+    nameAr: 'عازل ثلاثي الحالة',
+    partNumber: '74LS125',
+    pins: [
+      { id: 'in', x: -40, y: 0, label: 'IN' },
+      { id: 'en', x: 0, y: -40, label: 'EN' },
+      { id: 'out', x: 40, y: 0, label: 'OUT' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '3-ST',
+    svg: () => `
+      <line class="comp-stroke" x1="-40" y1="0" x2="-18" y2="0"/>
+      <line class="comp-stroke" x1="18" y1="0" x2="40" y2="0"/>
+      <line class="comp-stroke" x1="0" y1="-40" x2="0" y2="-9"/>
+      <polygon class="comp-body" points="-18,-18 -18,18 18,0"/>
+      <text x="-6" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="6.8" font-family="monospace" font-weight="700">Z</text>
+    `,
+  },
+
+  hex_keypad: {
+    type: 'hex_keypad',
+    category: 'digital',
+    refPrefix: 'HEXIN',
+    nameEn: 'Hex Keypad 0-F',
+    nameAr: 'لوحة إدخال 0-F',
+    pins: [
+      { id: 'q0', x: 40, y: -30, label: 'Q0' },
+      { id: 'q1', x: 40, y: -10, label: 'Q1' },
+      { id: 'q2', x: 40, y: 10, label: 'Q2' },
+      { id: 'q3', x: 40, y: 30, label: 'Q3' },
+    ],
+    defaults: { value: 0 },
+    props: [
+      { key: 'value', label: 'Hex Value (0-15)', type: 'select', options: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] },
+    ],
+    interactive: true,
+    formatVal: (p) => `0x${((Number(p.value) || 0) & 15).toString(16).toUpperCase()}`,
+    svg: (p) => {
+      const v = (Number(p?.value) || 0) & 15;
+      const hex = v.toString(16).toUpperCase();
+      return `
+        <rect x="-28" y="-44" width="60" height="88" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+        ${[0,1,2,3].map((i) => {
+          const y = -30 + i * 20;
+          const bit = (v >> i) & 1;
+          return `<line class="comp-stroke" x1="32" y1="${y}" x2="40" y2="${y}"/>
+                  <text x="27" y="${y + 3}" text-anchor="end" fill="${bit ? '#10b981' : '#94a3b8'}" font-size="6.8" font-family="monospace">Q${i}</text>`;
+        }).join('')}
+        <text x="-4" y="8" text-anchor="middle" fill="#38bdf8" font-size="22" font-family="monospace" font-weight="700">${hex}</text>
+      `;
+    },
+  },
+
+  // ========== v1.3.0 ANALOG, SENSORS & POWER ==========
+  ldr: {
+    type: 'ldr',
+    category: 'passive',
+    refPrefix: 'LDR',
+    nameEn: 'LDR Sensor',
+    nameAr: 'مقاومة ضوئية',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '' },
+      { id: '2', x: 40, y: 0, label: '' },
+    ],
+    defaults: { light: 50 },
+    props: [
+      { key: 'light', label: 'Light Level (%)', type: 'range', min: 0, max: 100, step: 1 },
+    ],
+    formatVal: (p) => {
+      const l = Math.max(0, Math.min(100, Number(p.light) ?? 50));
+      const r = Math.round(100000 * Math.pow(200 / 100000, l / 100));
+      return `${formatShortR(r)} (${l}%)`;
+    },
+    svg: () => `
+      <circle class="comp-body" cx="0" cy="0" r="19" opacity="0.9"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-16" y2="0"/>
+      <line class="comp-stroke" x1="16" y1="0" x2="40" y2="0"/>
+      <polyline class="comp-stroke" points="-16,0 -12,-6 -6,6 0,-6 6,6 12,-6 16,0"/>
+      <path d="M-10 -26 L-3 -17 M-3 -17 L-8 -18 M-3 -17 L-3 -22" stroke="#facc15" stroke-width="1.5" fill="none"/>
+      <path d="M0 -26 L7 -17 M7 -17 L2 -18 M7 -17 L7 -22" stroke="#facc15" stroke-width="1.5" fill="none"/>
+    `,
+  },
+
+  ntc: {
+    type: 'ntc',
+    category: 'passive',
+    refPrefix: 'NTC',
+    nameEn: 'NTC Thermistor',
+    nameAr: 'مقاومة حرارية NTC',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '' },
+      { id: '2', x: 40, y: 0, label: '' },
+    ],
+    defaults: { temp: 25 },
+    props: [
+      { key: 'temp', label: 'Temperature (°C)', type: 'range', min: -20, max: 120, step: 1 },
+    ],
+    formatVal: (p) => {
+      const tc = Number(p.temp) ?? 25;
+      const tK = tc + 273.15;
+      const r = Math.round(10000 * Math.exp(3950 * (1 / tK - 1 / 298.15)));
+      return `${formatShortR(r)} (${tc}°C)`;
+    },
+    svg: () => `
+      <line class="comp-stroke" x1="-40" y1="0" x2="-20" y2="0"/>
+      <line class="comp-stroke" x1="20" y1="0" x2="40" y2="0"/>
+      <rect class="comp-body" x="-20" y="-8" width="40" height="16" rx="2"/>
+      <path stroke="#f97316" stroke-width="1.8" fill="none" d="M-24 12 L-16 12 L16 -12 L24 -12"/>
+    `,
+  },
+
+  relay_spdt: {
+    type: 'relay_spdt',
+    category: 'passive',
+    refPrefix: 'RLY',
+    nameEn: 'SPDT Relay',
+    nameAr: 'مرحل كهرومغناطيسي',
+    pins: [
+      { id: 'c1', x: -40, y: -20, label: 'L+' },
+      { id: 'c2', x: -40, y: 20, label: 'L−' },
+      { id: 'com', x: 40, y: 20, label: 'COM' },
+      { id: 'no', x: 40, y: -20, label: 'NO' },
+      { id: 'nc', x: 40, y: 0, label: 'NC' },
+    ],
+    defaults: { coilR: 100, tripCurrent: 0.02 },
+    props: [
+      { key: 'coilR', label: 'Coil Resistance (Ω)', type: 'number', step: 10, min: 10 },
+      { key: 'tripCurrent', label: 'Trip Current (A)', type: 'number', step: 0.005, min: 0.001 },
+    ],
+    formatVal: (_p, s) => s?.energized ? 'ON (NO)' : 'OFF (NC)',
+    svg: (_p, simInfo) => {
+      const on = Boolean(simInfo?.energized);
+      return `
+        <rect class="comp-body" x="-30" y="-34" width="60" height="68" rx="4"/>
+        <line class="comp-stroke" x1="-40" y1="-20" x2="-16" y2="-20"/>
+        <line class="comp-stroke" x1="-40" y1="20" x2="-16" y2="20"/>
+        <rect x="-22" y="-12" width="12" height="24" rx="2" fill="${on ? '#22c55e' : 'none'}" fill-opacity="0.35" stroke="${on ? '#22c55e' : 'var(--comp-stroke)'}" stroke-width="1.6"/>
+        <line stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="3 2" x1="-10" y1="0" x2="8" y2="0"/>
+        <line class="comp-stroke" x1="20" y1="-20" x2="40" y2="-20"/>
+        <line class="comp-stroke" x1="20" y1="0" x2="40" y2="0"/>
+        <line class="comp-stroke" x1="20" y1="20" x2="40" y2="20"/>
+        <circle class="comp-fill" cx="20" cy="20" r="2.5"/>
+        <line x1="20" y1="20" x2="${on ? '18' : '20'}" y2="${on ? '-19' : '1'}" stroke="${on ? '#22c55e' : '#f59e0b'}" stroke-width="2.4" stroke-linecap="round"/>
+      `;
+    },
+  },
+
+  buzzer: {
+    type: 'buzzer',
+    category: 'passive',
+    refPrefix: 'BZ',
+    nameEn: 'DC Buzzer',
+    nameAr: 'جرس كهربائي',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '+' },
+      { id: '2', x: 40, y: 0, label: '−' },
+    ],
+    defaults: { resistance: 100, vThreshold: 3 },
+    props: [
+      { key: 'resistance', label: 'Resistance (Ω)', type: 'number', step: 10, min: 10 },
+      { key: 'vThreshold', label: 'Threshold (V)', type: 'number', step: 0.5, min: 0.5 },
+    ],
+    formatVal: (_p, s) => s?.active ? '♪ ON' : 'OFF',
+    svg: (_p, simInfo) => {
+      const on = Boolean(simInfo?.active);
+      return `
+        <line class="comp-stroke" x1="-40" y1="0" x2="-16" y2="0"/>
+        <line class="comp-stroke" x1="16" y1="0" x2="40" y2="0"/>
+        <circle cx="0" cy="0" r="16" fill="${on ? '#0ea5e9' : 'var(--comp-fill)'}" fill-opacity="${on ? '0.3' : '1'}" stroke="${on ? '#38bdf8' : 'var(--comp-stroke)'}" stroke-width="2"/>
+        <text x="0" y="5" text-anchor="middle" fill="${on ? '#38bdf8' : 'var(--comp-stroke)'}" font-size="13" font-family="monospace">♪</text>
+        ${on ? `<path d="M18 -10 Q25 0 18 10 M22 -14 Q31 0 22 14" stroke="#38bdf8" stroke-width="1.6" fill="none"/>` : ''}
+      `;
+    },
+  },
+
+  fuse: {
+    type: 'fuse',
+    category: 'passive',
+    refPrefix: 'F',
+    nameEn: 'Fuse',
+    nameAr: 'مصهر حماية (فيوز)',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '' },
+      { id: '2', x: 40, y: 0, label: '' },
+    ],
+    defaults: { maxCurrent: 0.1 },
+    props: [
+      { key: 'maxCurrent', label: 'Max Current (A)', type: 'number', step: 0.05, min: 0.01 },
+    ],
+    formatVal: (p, s) => s?.blown ? 'BLOWN!' : `${(Number(p.maxCurrent) * 1000).toFixed(0)}mA`,
+    svg: (_p, simInfo) => {
+      const blown = Boolean(simInfo?.blown);
+      return `
+        <line class="comp-stroke" x1="-40" y1="0" x2="-20" y2="0"/>
+        <line class="comp-stroke" x1="20" y1="0" x2="40" y2="0"/>
+        <rect class="comp-body" x="-20" y="-9" width="40" height="18" rx="3" stroke="${blown ? '#ef4444' : 'var(--comp-stroke)'}"/>
+        ${blown
+          ? `<path d="M-20 0 L-5 0 M5 0 L20 0" stroke="#ef4444" stroke-width="2" fill="none"/>
+             <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#ef4444" stroke-width="1.8"/>`
+          : `<path class="comp-stroke" d="M-20 0 Q-10 -8 0 0 T20 0" stroke-width="1.8"/>`
+        }
+      `;
+    },
+  },
+
+  transformer: {
+    type: 'transformer',
+    category: 'passive',
+    refPrefix: 'T',
+    nameEn: 'Transformer',
+    nameAr: 'محول كهربائي مثالي',
+    pins: [
+      { id: 'p1', x: -40, y: -20, label: 'P1' },
+      { id: 'p2', x: -40, y: 20, label: 'P2' },
+      { id: 's1', x: 40, y: -20, label: 'S1' },
+      { id: 's2', x: 40, y: 20, label: 'S2' },
+    ],
+    defaults: { ratio: 10 },
+    props: [
+      { key: 'ratio', label: 'Turns Ratio N1:N2', type: 'number', step: 1, min: 0.1 },
+    ],
+    formatVal: (p) => `${p.ratio}:1`,
+    svg: () => `
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-14" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-14" y2="20"/>
+      <line class="comp-stroke" x1="14" y1="-20" x2="40" y2="-20"/>
+      <line class="comp-stroke" x1="14" y1="20" x2="40" y2="20"/>
+      <path class="comp-stroke" d="M-14 -20 a6 5 0 0 1 0 10 a6 5 0 0 1 0 10 a6 5 0 0 1 0 10 a6 5 0 0 1 0 10"/>
+      <path class="comp-stroke" d="M14 -20 a6 5 0 0 0 0 10 a6 5 0 0 0 0 10 a6 5 0 0 0 0 10 a6 5 0 0 0 0 10"/>
+      <line class="comp-stroke" x1="-2" y1="-24" x2="-2" y2="24" stroke-width="1.6"/>
+      <line class="comp-stroke" x1="2" y1="-24" x2="2" y2="24" stroke-width="1.6"/>
+    `,
+  },
+
+  comp_lm393: {
+    type: 'comp_lm393',
+    category: 'semiconductor',
+    refPrefix: 'U',
+    nameEn: 'LM393 Comparator',
+    nameAr: 'مقارن جهد LM393',
+    partNumber: 'LM393',
+    pins: [
+      { id: '+', x: -40, y: -20, label: '+' },
+      { id: '-', x: -40, y: 20, label: '−' },
+      { id: 'out', x: 40, y: 0, label: 'O' },
+    ],
+    defaults: { vHigh: 5 },
+    props: [
+      { key: 'vHigh', label: 'Output High (V)', type: 'number', step: 0.5, min: 1, max: 24 },
+    ],
+    formatVal: (p) => `0/${p.vHigh}V`,
+    svg: () => `
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-22" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-22" y2="20"/>
+      <line class="comp-stroke" x1="26" y1="0" x2="40" y2="0"/>
+      <polygon class="comp-body" points="-22,-30 -22,30 26,0"/>
+      <text x="-15" y="-13" fill="var(--comp-stroke)" font-size="11" font-family="monospace">+</text>
+      <text x="-15" y="21" fill="var(--comp-stroke)" font-size="12" font-family="monospace">−</text>
+      <path class="comp-stroke" d="M-2 5 h5 v-10 h5" stroke-width="1.6"/>
+    `,
+  },
 };
 
 function makeRegSvg(title, thirdLabel = 'GND') {
