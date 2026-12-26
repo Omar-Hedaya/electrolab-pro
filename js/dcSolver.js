@@ -112,7 +112,7 @@ export function solveMNA({
   // Identify voltage-like branches (need extra MNA current rows)
   let numV = 0;
   for (const c of components) {
-    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp' || c.type === 'vcvs' || c.type === 'cccs') {
+    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp' || c.type === 'vcvs' || c.type === 'cccs' || c.type === 'reg_7805' || c.type === 'reg_7812' || c.type === 'reg_lm317' || c.type === 'ne555') {
       numV += 1;
     } else if (c.type === 'ccvs') {
       numV += 2; // sense branch + controlled voltage output
@@ -384,6 +384,125 @@ export function solveMNA({
           if (ineg != null) A[ineg][sRow] -= alpha;
           break;
         }
+        case 'lamp': {
+          const R = Math.max(0.5, Number(p.resistance) || 100);
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'push_btn': {
+          const R = p.closed ? 0.01 : 1e9;
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'switch_spdt': {
+          const nCom = getNet(c.id, 'com');
+          const nA = getNet(c.id, 'no');
+          const nB = getNet(c.id, 'nc');
+          const pos = Number(p.position) || 0;
+          stampG(nCom, nA, 1 / (pos === 0 ? 0.01 : 1e9));
+          stampG(nCom, nB, 1 / (pos === 1 ? 0.01 : 1e9));
+          break;
+        }
+        case 'bridge_rect': {
+          const vf = Number(p.vf) || 0.7;
+          const nac1 = getNet(c.id, 'ac1');
+          const nac2 = getNet(c.id, 'ac2');
+          const np = getNet(c.id, 'p');
+          const nn = getNet(c.id, 'n');
+          const pairs = [[nac1, np], [nac2, np], [nn, nac1], [nn, nac2]];
+          for (const [na, nk] of pairs) {
+            const vd = (vGuess.get(na) ?? 0) - (vGuess.get(nk) ?? 0);
+            const { gd, ieq } = diodeCompanion(vd, vf, null);
+            stampG(na, nk, gd);
+            stampI(na, nk, ieq);
+          }
+          break;
+        }
+        case 'nmos': {
+          const ng = getNet(c.id, 'g');
+          const nd = getNet(c.id, 'd');
+          const ns = getNet(c.id, 's');
+          const vth = Number(p.vth) || 2.0;
+          const k = Math.max(0.001, Number(p.k) || 0.05);
+          const vgs = (vGuess.get(ng) ?? 0) - (vGuess.get(ns) ?? 0);
+          const vds = (vGuess.get(nd) ?? 0) - (vGuess.get(ns) ?? 0);
+          if (vgs > vth) {
+            const vov = Math.min(20, vgs - vth);
+            const rdsOn = 1 / Math.max(0.01, 2 * k * vov);
+            stampG(nd, ns, Math.min(10, 1 / rdsOn));
+            if (vds > vov) {
+              stampI(nd, ns, k * vov * vov * 0.1);
+            }
+          } else {
+            stampG(nd, ns, 1e-8);
+          }
+          break;
+        }
+        case 'pmos': {
+          const ng = getNet(c.id, 'g');
+          const nd = getNet(c.id, 'd');
+          const ns = getNet(c.id, 's');
+          const vth = Number(p.vth) || 2.0;
+          const k = Math.max(0.001, Number(p.k) || 0.05);
+          const vsg = (vGuess.get(ns) ?? 0) - (vGuess.get(ng) ?? 0);
+          if (vsg > vth) {
+            const vov = Math.min(20, vsg - vth);
+            const rdsOn = 1 / Math.max(0.01, 2 * k * vov);
+            stampG(ns, nd, Math.min(10, 1 / rdsOn));
+          } else {
+            stampG(ns, nd, 1e-8);
+          }
+          break;
+        }
+        case 'reg_7805':
+        case 'reg_7812': {
+          const nIn = getNet(c.id, 'in');
+          const nOut = getNet(c.id, 'out');
+          const nGnd = getNet(c.id, 'gnd');
+          const vIn = (vGuess.get(nIn) ?? 0) - (vGuess.get(nGnd) ?? 0);
+          const target = c.type === 'reg_7805' ? 5.0 : 12.0;
+          const vReg = vIn > 1.5 ? Math.min(target, vIn - 1.5) : 0;
+          stampG(nIn, nGnd, 1e-4); // quiescent bias
+          stampV(vIdx++, nOut, nGnd, vReg);
+          break;
+        }
+        case 'reg_lm317': {
+          const nIn = getNet(c.id, 'in');
+          const nOut = getNet(c.id, 'out');
+          const nAdj = getNet(c.id, 'adj');
+          const vIn = vGuess.get(nIn) ?? 0;
+          const vAdj = vGuess.get(nAdj) ?? 0;
+          const vReg = vIn > 1.5 ? Math.max(0, Math.min(vIn - 1.5, vAdj + 1.25)) : 0;
+          stampV(vIdx++, nOut, 0, vReg);
+          break;
+        }
+        case 'ne555': {
+          const nVcc = getNet(c.id, 'vcc');
+          const nGnd = getNet(c.id, 'gnd');
+          const nTrig = getNet(c.id, 'trig');
+          const nThr = getNet(c.id, 'thresh');
+          const nRst = getNet(c.id, 'rst');
+          const nOut = getNet(c.id, 'out');
+          const nDis = getNet(c.id, 'dis');
+          const vcc = (vGuess.get(nVcc) ?? 0) - (vGuess.get(nGnd) ?? 0);
+          const vTrig = (vGuess.get(nTrig) ?? 0) - (vGuess.get(nGnd) ?? 0);
+          const vThr = (vGuess.get(nThr) ?? 0) - (vGuess.get(nGnd) ?? 0);
+          const vRst = (vGuess.get(nRst) ?? 0) - (vGuess.get(nGnd) ?? 0);
+          // Persistent flip-flop latch state on component
+          if (c._q555 == null) c._q555 = 1;
+          if (vcc > 1.5) {
+            if (nRst !== nGnd && vRst < 0.8 && vRst > 0.01) c._q555 = 0;
+            else if (vThr >= (2 / 3) * vcc) c._q555 = 0;
+            else if (vTrig <= (1 / 3) * vcc) c._q555 = 1;
+          } else {
+            c._q555 = 0;
+          }
+          const vOut = c._q555 ? Math.max(0, vcc - 0.5) : 0;
+          stampV(vIdx++, nOut, nGnd, vOut);
+          // Discharge pin pulls to GND when output is LOW
+          stampG(nDis, nGnd, c._q555 ? 1e-8 : 1 / 10);
+          break;
+        }
         default:
           break;
       }
@@ -493,6 +612,22 @@ export function solveMNA({
       current = (Number(p.alpha) || 0) * iSense;
       voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
       power = Math.abs(voltage * current);
+    } else if (c.type === 'reg_7805' || c.type === 'reg_7812' || c.type === 'reg_lm317' || c.type === 'ne555') {
+      const iBranch = sol[numNodes + vIdx++] ?? 0;
+      current = -iBranch;
+      const nOut = getNet(c.id, 'out');
+      const nRef = c.type === 'reg_lm317' ? 0 : getNet(c.id, 'gnd');
+      voltage = (nodeVoltages.get(nOut) ?? 0) - (nodeVoltages.get(nRef) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'lamp') {
+      const R = Math.max(0.5, Number(p.resistance) || 100);
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / R;
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'push_btn') {
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / (p.closed ? 0.01 : 1e9);
+      power = voltage * current;
     } else if (c.type === 'i_dc') {
       current = Number(p.current) || 0;
       voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);

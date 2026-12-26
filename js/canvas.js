@@ -222,6 +222,10 @@ function getCompSimInfo(comp) {
     if (comp.type === 'led') {
       info.glow = Math.max(0, Math.min(1, (r.current || 0) / 0.02));
     }
+    if (comp.type === 'lamp') {
+      const rated = Math.max(0.05, Number(comp.params?.ratedPower) || 0.5);
+      info.glow = Math.max(0, Math.min(1, Math.abs(r.power || 0) / rated));
+    }
     if (comp.type === 'voltmeter') {
       const vp = dc.nodeVoltages.get(state.netlist.pinToNet.get(pinKey(comp.id, '+'))) ?? 0;
       const vn = dc.nodeVoltages.get(state.netlist.pinToNet.get(pinKey(comp.id, '-'))) ?? 0;
@@ -251,8 +255,11 @@ function getCompSimInfo(comp) {
       const b3 = lg.netValues.get(state.netlist.pinToNet.get(pinKey(comp.id, 'd3'))) === 1 ? 8 : 0;
       info.hexVal = b0 | b1 | b2 | b3;
     }
-    if (comp.type === 'counter_4bit') {
+    if (comp.type === 'counter_4bit' || comp.type === 'counter_bcd') {
       info.count = lg.compStates?.get(comp.id)?.count ?? 0;
+    }
+    if (comp.type === 'shift_reg') {
+      info.bits = lg.compStates?.get(comp.id)?.bits ?? '0000';
     }
   }
   return info;
@@ -351,8 +358,8 @@ function renderComponents() {
       const rotMod = ((comp.rotation || 0) % 180 + 180) % 180;
       const isVertical = nativelyVertical ? rotMod === 0 : rotMod !== 0;
 
-      const isVeryTallIC = comp.type === 'dec_3to8';
-      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'seven_seg' || comp.type === 'shift_reg' || comp.type === 'dec_2to4' || comp.type === 'mux_4to1';
+      const isVeryTallIC = comp.type === 'dec_3to8' || comp.type === 'adder_4bit' || comp.type === 'comp_4bit' || comp.type === 'bcd_7seg' || comp.type === 'mux_8to1' || comp.type === 'enc_8to3';
+      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'counter_bcd' || comp.type === 'seven_seg' || comp.type === 'shift_reg' || comp.type === 'dec_2to4' || comp.type === 'mux_4to1' || comp.type === 'dip_switch4' || comp.type === 'ne555';
       const isFlipFlop = comp.type === 'ff_d' || comp.type === 'ff_jk' || comp.type === 'ff_t';
       const isDepSource = comp.type === 'vcvs' || comp.type === 'vccs' || comp.type === 'ccvs' || comp.type === 'cccs';
       const isCircleBody = nativelyVertical || comp.type === 'ammeter' || comp.type === 'wattmeter' || comp.type === 'npn' || comp.type === 'pnp';
@@ -361,7 +368,7 @@ function renderComponents() {
       const showVal = Boolean(valStr && comp.type !== 'voltmeter');
       const showPower = Boolean(
         state.dcResult && simInfo.power != null && Math.abs(simInfo.power) > 1e-6 &&
-        (comp.type === 'resistor' || comp.type === 'led' || comp.type === 'diode' || comp.type === 'zener')
+        (comp.type === 'resistor' || comp.type === 'led' || comp.type === 'diode' || comp.type === 'zener' || comp.type === 'lamp')
       );
 
       if (isVertical) {
@@ -393,8 +400,8 @@ function renderComponents() {
         });
       } else {
         // Horizontal: reference above body, value & power below body
-        const labelY = isVeryTallIC ? -89 : isTallIC ? -51 : isFlipFlop ? -43 : isDepSource ? -29 : comp.type === 'opamp' ? -36 : comp.type === 'voltmeter' ? -31 : -28;
-        const valY = isVeryTallIC ? 94 : comp.type === 'mux_4to1' ? 72 : isTallIC ? 56 : isFlipFlop ? 48 : isDepSource ? 31 : comp.type === 'opamp' ? 42 : 36;
+        const labelY = comp.type === 'adder_4bit' ? -99 : isVeryTallIC ? -89 : comp.type === 'ne555' ? -68 : isTallIC ? -51 : isFlipFlop ? -43 : isDepSource ? -29 : comp.type === 'opamp' ? -36 : comp.type === 'voltmeter' ? -31 : -28;
+        const valY = comp.type === 'adder_4bit' ? 102 : comp.type === 'mux_8to1' ? 112 : isVeryTallIC ? 94 : comp.type === 'ne555' ? 72 : comp.type === 'mux_4to1' ? 72 : isTallIC ? 56 : isFlipFlop ? 48 : isDepSource ? 31 : comp.type === 'opamp' ? 42 : 36;
 
         const refText = el('text', {
           x: 0,
@@ -797,8 +804,12 @@ function onPointerUp(e) {
       const comp = state.components.find((c) => c.id === dragInfo.compId);
       const now = performance.now();
       if (comp) {
-        if (comp.type === 'switch') {
+        if (comp.type === 'switch' || comp.type === 'push_btn') {
           comp.params.closed = !comp.params.closed;
+          pushHistory();
+          renderAll();
+        } else if (comp.type === 'switch_spdt') {
+          comp.params.position = comp.params.position ? 0 : 1;
           pushHistory();
           renderAll();
         } else if (comp.type === 'logic_in') {

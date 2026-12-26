@@ -1044,7 +1044,611 @@ export const COMPONENT_DEFS = {
       <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8.2" font-family="monospace" font-weight="700">3:8</text>
     `,
   },
+
+  // ========== v1.2.0 NEW DIGITAL LOGIC ICs ==========
+  half_adder: {
+    type: 'half_adder',
+    category: 'digital',
+    refPrefix: 'HA',
+    nameEn: 'Half Adder',
+    nameAr: 'جامع نصفي 1-بت',
+    pins: [
+      { id: 'a', x: -40, y: -20, label: 'A' },
+      { id: 'b', x: -40, y: 20, label: 'B' },
+      { id: 's', x: 40, y: -20, label: 'S' },
+      { id: 'c', x: 40, y: 20, label: 'C' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => 'HA',
+    svg: () => makeBoxICSvg('HA', ['A', 'B'], ['S', 'C']),
+  },
+
+  full_adder: {
+    type: 'full_adder',
+    category: 'digital',
+    refPrefix: 'FA',
+    nameEn: 'Full Adder',
+    nameAr: 'جامع كامل 1-بت',
+    pins: [
+      { id: 'a', x: -40, y: -20, label: 'A' },
+      { id: 'b', x: -40, y: 0, label: 'B' },
+      { id: 'cin', x: -40, y: 20, label: 'Ci' },
+      { id: 's', x: 40, y: -20, label: 'S' },
+      { id: 'cout', x: 40, y: 20, label: 'Co' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => 'FA',
+    svg: () => `
+      <rect class="comp-body" x="-32" y="-36" width="64" height="72" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-32" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-32" y2="0"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-32" y2="20"/>
+      <line class="comp-stroke" x1="32" y1="-20" x2="40" y2="-20"/>
+      <line class="comp-stroke" x1="32" y1="20" x2="40" y2="20"/>
+      <text x="-27" y="-17" fill="var(--comp-stroke)" font-size="7.5" font-family="monospace">A</text>
+      <text x="-27" y="3" fill="var(--comp-stroke)" font-size="7.5" font-family="monospace">B</text>
+      <text x="-27" y="23" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Ci</text>
+      <text x="27" y="-17" text-anchor="end" fill="var(--comp-stroke)" font-size="7.5" font-family="monospace">S</text>
+      <text x="27" y="23" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Co</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8.5" font-family="monospace" font-weight="700">FA</text>
+    `,
+  },
+
+  adder_4bit: {
+    type: 'adder_4bit',
+    category: 'digital',
+    refPrefix: 'ADD',
+    nameEn: '4-bit Adder',
+    nameAr: 'جامع 4-بت',
+    partNumber: '74LS83',
+    pins: [
+      { id: 'a0', x: -40, y: -80, label: 'A0' },
+      { id: 'a1', x: -40, y: -60, label: 'A1' },
+      { id: 'a2', x: -40, y: -40, label: 'A2' },
+      { id: 'a3', x: -40, y: -20, label: 'A3' },
+      { id: 'b0', x: -40, y: 0, label: 'B0' },
+      { id: 'b1', x: -40, y: 20, label: 'B1' },
+      { id: 'b2', x: -40, y: 40, label: 'B2' },
+      { id: 'b3', x: -40, y: 60, label: 'B3' },
+      { id: 'cin', x: -40, y: 80, label: 'Ci' },
+      { id: 's0', x: 40, y: -40, label: 'S0' },
+      { id: 's1', x: 40, y: -20, label: 'S1' },
+      { id: 's2', x: 40, y: 0, label: 'S2' },
+      { id: 's3', x: 40, y: 20, label: 'S3' },
+      { id: 'cout', x: 40, y: 40, label: 'Co' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '74LS83',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-92" width="68" height="184" rx="5"/>
+      ${[-80,-60,-40,-20,0,20,40,60,80].map((y, i) => {
+        const lbl = i < 4 ? `A${i}` : i < 8 ? `B${i-4}` : 'Ci';
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      ${[-40,-20,0,20,40].map((y, i) => {
+        const lbl = i < 4 ? `S${i}` : 'Co';
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8" font-family="monospace" font-weight="700">+4b</text>
+    `,
+  },
+
+  comp_4bit: {
+    type: 'comp_4bit',
+    category: 'digital',
+    refPrefix: 'CMP',
+    nameEn: '4-bit Comparator',
+    nameAr: 'مقارن 4-بت',
+    partNumber: '74LS85',
+    pins: [
+      { id: 'a0', x: -40, y: -70, label: 'A0' },
+      { id: 'a1', x: -40, y: -50, label: 'A1' },
+      { id: 'a2', x: -40, y: -30, label: 'A2' },
+      { id: 'a3', x: -40, y: -10, label: 'A3' },
+      { id: 'b0', x: -40, y: 10, label: 'B0' },
+      { id: 'b1', x: -40, y: 30, label: 'B1' },
+      { id: 'b2', x: -40, y: 50, label: 'B2' },
+      { id: 'b3', x: -40, y: 70, label: 'B3' },
+      { id: 'agt', x: 40, y: -20, label: 'A>B' },
+      { id: 'aeq', x: 40, y: 0, label: 'A=B' },
+      { id: 'alt', x: 40, y: 20, label: 'A<B' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '74LS85',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-82" width="68" height="164" rx="5"/>
+      ${[-70,-50,-30,-10,10,30,50,70].map((y, i) => {
+        const lbl = i < 4 ? `A${i}` : `B${i-4}`;
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <line class="comp-stroke" x1="34" y1="-20" x2="40" y2="-20"/>
+      <line class="comp-stroke" x1="34" y1="0" x2="40" y2="0"/>
+      <line class="comp-stroke" x1="34" y1="20" x2="40" y2="20"/>
+      <text x="29" y="-17" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">A&gt;B</text>
+      <text x="29" y="3" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">A=B</text>
+      <text x="29" y="23" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">A&lt;B</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.5" font-family="monospace" font-weight="700">CMP</text>
+    `,
+  },
+
+  bcd_7seg: {
+    type: 'bcd_7seg',
+    category: 'digital',
+    refPrefix: 'BCD',
+    nameEn: 'BCD to 7-Seg',
+    nameAr: 'مفكك BCD إلى 7-Seg',
+    partNumber: '74LS47',
+    pins: [
+      { id: 'd0', x: -40, y: -30, label: 'D0' },
+      { id: 'd1', x: -40, y: -10, label: 'D1' },
+      { id: 'd2', x: -40, y: 10, label: 'D2' },
+      { id: 'd3', x: -40, y: 30, label: 'D3' },
+      { id: 'a', x: 40, y: -60, label: 'a' },
+      { id: 'b', x: 40, y: -40, label: 'b' },
+      { id: 'c', x: 40, y: -20, label: 'c' },
+      { id: 'd', x: 40, y: 0, label: 'd' },
+      { id: 'e', x: 40, y: 20, label: 'e' },
+      { id: 'f', x: 40, y: 40, label: 'f' },
+      { id: 'g', x: 40, y: 60, label: 'g' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '74LS47',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-72" width="68" height="144" rx="5"/>
+      ${[-30,-10,10,30].map((y, i) => `
+        <line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+        <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="7" font-family="monospace">D${i}</text>
+      `).join('')}
+      ${['a','b','c','d','e','f','g'].map((lbl, i) => {
+        const y = -60 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.8" font-family="monospace" font-weight="700">BCD</text>
+    `,
+  },
+
+  mux_8to1: {
+    type: 'mux_8to1',
+    category: 'digital',
+    refPrefix: 'MUX',
+    nameEn: 'MUX 8:1',
+    nameAr: 'منتخب 8:1',
+    partNumber: '74LS151',
+    pins: [
+      { id: 'd0', x: -40, y: -70, label: 'D0' },
+      { id: 'd1', x: -40, y: -50, label: 'D1' },
+      { id: 'd2', x: -40, y: -30, label: 'D2' },
+      { id: 'd3', x: -40, y: -10, label: 'D3' },
+      { id: 'd4', x: -40, y: 10, label: 'D4' },
+      { id: 'd5', x: -40, y: 30, label: 'D5' },
+      { id: 'd6', x: -40, y: 50, label: 'D6' },
+      { id: 'd7', x: -40, y: 70, label: 'D7' },
+      { id: 's0', x: -20, y: 100, label: 'S0' },
+      { id: 's1', x: 0, y: 100, label: 'S1' },
+      { id: 's2', x: 20, y: 100, label: 'S2' },
+      { id: 'out', x: 40, y: 0, label: 'Y' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '8:1',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-82" width="68" height="164" rx="5"/>
+      ${[0,1,2,3,4,5,6,7].map((i) => {
+        const y = -70 + i * 20;
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">D${i}</text>`;
+      }).join('')}
+      <line class="comp-stroke" x1="-20" y1="82" x2="-20" y2="100"/>
+      <line class="comp-stroke" x1="0" y1="82" x2="0" y2="100"/>
+      <line class="comp-stroke" x1="20" y1="82" x2="20" y2="100"/>
+      <text x="-20" y="77" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.5" font-family="monospace">S0</text>
+      <text x="0" y="77" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.5" font-family="monospace">S1</text>
+      <text x="20" y="77" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.5" font-family="monospace">S2</text>
+      <line class="comp-stroke" x1="34" y1="0" x2="40" y2="0"/>
+      <text x="29" y="3" text-anchor="end" fill="var(--comp-stroke)" font-size="7.5" font-family="monospace">Y</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8" font-family="monospace" font-weight="700">8:1</text>
+    `,
+  },
+
+  enc_8to3: {
+    type: 'enc_8to3',
+    category: 'digital',
+    refPrefix: 'ENC',
+    nameEn: 'Encoder 8:3',
+    nameAr: 'مشفر أولوية 8:3',
+    partNumber: '74LS148',
+    pins: [
+      { id: 'd0', x: -40, y: -70, label: 'D0' },
+      { id: 'd1', x: -40, y: -50, label: 'D1' },
+      { id: 'd2', x: -40, y: -30, label: 'D2' },
+      { id: 'd3', x: -40, y: -10, label: 'D3' },
+      { id: 'd4', x: -40, y: 10, label: 'D4' },
+      { id: 'd5', x: -40, y: 30, label: 'D5' },
+      { id: 'd6', x: -40, y: 50, label: 'D6' },
+      { id: 'd7', x: -40, y: 70, label: 'D7' },
+      { id: 'a0', x: 40, y: -30, label: 'A0' },
+      { id: 'a1', x: 40, y: -10, label: 'A1' },
+      { id: 'a2', x: 40, y: 10, label: 'A2' },
+      { id: 'gs', x: 40, y: 30, label: 'GS' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '8:3',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-82" width="68" height="164" rx="5"/>
+      ${[0,1,2,3,4,5,6,7].map((i) => {
+        const y = -70 + i * 20;
+        return `<line class="comp-stroke" x1="-40" y1="${y}" x2="-34" y2="${y}"/>
+                <text x="-29" y="${y + 3}" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">D${i}</text>`;
+      }).join('')}
+      ${['A0','A1','A2','GS'].map((lbl, i) => {
+        const y = -30 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">${lbl}</text>`;
+      }).join('')}
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="7.8" font-family="monospace" font-weight="700">ENC</text>
+    `,
+  },
+
+  counter_bcd: {
+    type: 'counter_bcd',
+    category: 'digital',
+    refPrefix: 'CNT',
+    nameEn: 'BCD Counter',
+    nameAr: 'عداد عشري 0-9',
+    partNumber: '74LS90',
+    pins: [
+      { id: 'clk', x: -40, y: -20, label: 'CLK' },
+      { id: 'rst', x: -40, y: 20, label: 'RST' },
+      { id: 'q0', x: 40, y: -30, label: 'Q0' },
+      { id: 'q1', x: 40, y: -10, label: 'Q1' },
+      { id: 'q2', x: 40, y: 10, label: 'Q2' },
+      { id: 'q3', x: 40, y: 30, label: 'Q3' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: (_p, s) => s?.count != null ? `=${s.count}` : '0-9',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      <line class="comp-stroke" x1="34" y1="-30" x2="40" y2="-30"/>
+      <line class="comp-stroke" x1="34" y1="-10" x2="40" y2="-10"/>
+      <line class="comp-stroke" x1="34" y1="10" x2="40" y2="10"/>
+      <line class="comp-stroke" x1="34" y1="30" x2="40" y2="30"/>
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">CLK</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">RST</text>
+      <text x="29" y="-27" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Q0</text>
+      <text x="29" y="-7" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Q1</text>
+      <text x="29" y="13" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Q2</text>
+      <text x="29" y="33" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Q3</text>
+      <text x="-1" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8" font-family="monospace" font-weight="700">BCD</text>
+    `,
+  },
+
+  dip_switch4: {
+    type: 'dip_switch4',
+    category: 'digital',
+    refPrefix: 'DIP',
+    nameEn: '4-bit DIP SW',
+    nameAr: 'مفتاح DIP رباعي',
+    pins: [
+      { id: 'q0', x: 40, y: -30, label: 'Q0' },
+      { id: 'q1', x: 40, y: -10, label: 'Q1' },
+      { id: 'q2', x: 40, y: 10, label: 'Q2' },
+      { id: 'q3', x: 40, y: 30, label: 'Q3' },
+    ],
+    defaults: { b0: 0, b1: 0, b2: 0, b3: 0 },
+    props: [
+      { key: 'b0', label: 'Bit 0 (Q0)', type: 'checkbox' },
+      { key: 'b1', label: 'Bit 1 (Q1)', type: 'checkbox' },
+      { key: 'b2', label: 'Bit 2 (Q2)', type: 'checkbox' },
+      { key: 'b3', label: 'Bit 3 (Q3)', type: 'checkbox' },
+    ],
+    formatVal: (p) => `${p.b3?1:0}${p.b2?1:0}${p.b1?1:0}${p.b0?1:0}`,
+    svg: (p) => `
+      <rect x="-28" y="-44" width="60" height="88" rx="5" fill="#1e293b" stroke="var(--comp-stroke)" stroke-width="2"/>
+      ${[0,1,2,3].map((i) => {
+        const y = -30 + i * 20;
+        const on = Boolean(p?.[`b${i}`]);
+        return `
+          <line class="comp-stroke" x1="32" y1="${y}" x2="40" y2="${y}"/>
+          <rect x="-20" y="${y - 6}" width="36" height="12" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+          <rect x="${on ? '2' : '-18'}" y="${y - 4.5}" width="12" height="9" rx="1.5" fill="${on ? '#10b981' : '#94a3b8'}"/>
+          <text x="26" y="${y + 3}" text-anchor="end" fill="#e2e8f0" font-size="6.8" font-family="monospace">${on?1:0}</text>
+        `;
+      }).join('')}
+    `,
+  },
+
+  // ========== v1.2.0 ANALOG / POWER / ELECTROMECHANICAL ==========
+  ne555: {
+    type: 'ne555',
+    category: 'semiconductor',
+    refPrefix: 'IC',
+    nameEn: 'NE555 Timer',
+    nameAr: 'مؤقت NE555',
+    partNumber: 'NE555',
+    pins: [
+      { id: 'vcc', x: 0, y: -60, label: 'VCC' },
+      { id: 'gnd', x: 0, y: 60, label: 'GND' },
+      { id: 'trig', x: -40, y: -20, label: 'TRG' },
+      { id: 'thresh', x: -40, y: 0, label: 'THR' },
+      { id: 'rst', x: -40, y: 20, label: 'RST' },
+      { id: 'out', x: 40, y: -20, label: 'OUT' },
+      { id: 'dis', x: 40, y: 20, label: 'DIS' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '555',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="0" y1="-60" x2="0" y2="-44"/>
+      <line class="comp-stroke" x1="0" y1="44" x2="0" y2="60"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-34" y2="0"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      <line class="comp-stroke" x1="34" y1="-20" x2="40" y2="-20"/>
+      <line class="comp-stroke" x1="34" y1="20" x2="40" y2="20"/>
+      <text x="0" y="-33" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">VCC</text>
+      <text x="0" y="39" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">GND</text>
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">TRG</text>
+      <text x="-29" y="3" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">THR</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">RST</text>
+      <text x="29" y="-17" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">OUT</text>
+      <text x="29" y="23" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">DIS</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="9" font-family="monospace" font-weight="700">555</text>
+    `,
+  },
+
+  reg_7805: {
+    type: 'reg_7805',
+    category: 'semiconductor',
+    refPrefix: 'REG',
+    nameEn: 'LM7805 (5V)',
+    nameAr: 'منظم جهد 5V',
+    partNumber: 'LM7805',
+    pins: [
+      { id: 'in', x: -40, y: 0, label: 'IN' },
+      { id: 'out', x: 40, y: 0, label: 'OUT' },
+      { id: 'gnd', x: 0, y: 40, label: 'GND' },
+    ],
+    defaults: { vOut: 5 },
+    props: [],
+    formatVal: () => '5.0V',
+    svg: () => makeRegSvg('7805'),
+  },
+
+  reg_7812: {
+    type: 'reg_7812',
+    category: 'semiconductor',
+    refPrefix: 'REG',
+    nameEn: 'LM7812 (12V)',
+    nameAr: 'منظم جهد 12V',
+    partNumber: 'LM7812',
+    pins: [
+      { id: 'in', x: -40, y: 0, label: 'IN' },
+      { id: 'out', x: 40, y: 0, label: 'OUT' },
+      { id: 'gnd', x: 0, y: 40, label: 'GND' },
+    ],
+    defaults: { vOut: 12 },
+    props: [],
+    formatVal: () => '12V',
+    svg: () => makeRegSvg('7812'),
+  },
+
+  reg_lm317: {
+    type: 'reg_lm317',
+    category: 'semiconductor',
+    refPrefix: 'REG',
+    nameEn: 'LM317 (Adj)',
+    nameAr: 'منظم متغير LM317',
+    partNumber: 'LM317',
+    pins: [
+      { id: 'in', x: -40, y: 0, label: 'IN' },
+      { id: 'out', x: 40, y: 0, label: 'OUT' },
+      { id: 'adj', x: 0, y: 40, label: 'ADJ' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => 'ADJ',
+    svg: () => makeRegSvg('LM317', 'ADJ'),
+  },
+
+  nmos: {
+    type: 'nmos',
+    category: 'semiconductor',
+    refPrefix: 'M',
+    nameEn: 'N-MOSFET',
+    nameAr: 'ترانزستور N-MOS',
+    partNumber: 'IRF540',
+    pins: [
+      { id: 'g', x: -40, y: 0, label: 'G' },
+      { id: 'd', x: 20, y: -40, label: 'D' },
+      { id: 's', x: 20, y: 40, label: 'S' },
+    ],
+    defaults: { vth: 2.0, k: 0.05 },
+    props: [
+      { key: 'vth', label: 'Threshold Vth (V)', type: 'number', step: 0.2, min: 0.5, max: 10 },
+      { key: 'k', label: 'Gain k (A/V²)', type: 'number', step: 0.01, min: 0.001 },
+    ],
+    formatVal: (p) => `Vth=${p.vth}V`,
+    svg: () => `
+      <circle class="comp-body" cx="0" cy="0" r="22" opacity="0.88"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-10" y2="0"/>
+      <line class="comp-stroke" x1="-10" y1="-12" x2="-10" y2="12" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="-12" x2="-4" y2="-6" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="-3" x2="-4" y2="3" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="6" x2="-4" y2="12" stroke-width="2.2"/>
+      <polyline class="comp-stroke" points="-4,-9 20,-9 20,-40"/>
+      <polyline class="comp-stroke" points="-4,9 20,9 20,40"/>
+      <polyline class="comp-stroke" points="-4,0 20,0 20,9"/>
+      <polygon class="comp-fill" points="-3,0 4,-3.5 4,3.5"/>
+    `,
+  },
+
+  pmos: {
+    type: 'pmos',
+    category: 'semiconductor',
+    refPrefix: 'M',
+    nameEn: 'P-MOSFET',
+    nameAr: 'ترانزستور P-MOS',
+    partNumber: 'IRF9540',
+    pins: [
+      { id: 'g', x: -40, y: 0, label: 'G' },
+      { id: 's', x: 20, y: -40, label: 'S' },
+      { id: 'd', x: 20, y: 40, label: 'D' },
+    ],
+    defaults: { vth: 2.0, k: 0.05 },
+    props: [
+      { key: 'vth', label: 'Threshold Vth (V)', type: 'number', step: 0.2, min: 0.5, max: 10 },
+      { key: 'k', label: 'Gain k (A/V²)', type: 'number', step: 0.01, min: 0.001 },
+    ],
+    formatVal: (p) => `Vth=${p.vth}V`,
+    svg: () => `
+      <circle class="comp-body" cx="0" cy="0" r="22" opacity="0.88"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-10" y2="0"/>
+      <line class="comp-stroke" x1="-10" y1="-12" x2="-10" y2="12" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="-12" x2="-4" y2="-6" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="-3" x2="-4" y2="3" stroke-width="2.2"/>
+      <line class="comp-stroke" x1="-4" y1="6" x2="-4" y2="12" stroke-width="2.2"/>
+      <polyline class="comp-stroke" points="-4,-9 20,-9 20,-40"/>
+      <polyline class="comp-stroke" points="-4,9 20,9 20,40"/>
+      <polyline class="comp-stroke" points="-4,0 20,0 20,-9"/>
+      <polygon class="comp-fill" points="5,0 -2,-3.5 -2,3.5"/>
+    `,
+  },
+
+  bridge_rect: {
+    type: 'bridge_rect',
+    category: 'semiconductor',
+    refPrefix: 'BR',
+    nameEn: 'Bridge Rectifier',
+    nameAr: 'قنطرة تقويم AC→DC',
+    pins: [
+      { id: 'ac1', x: -40, y: 0, label: '~' },
+      { id: 'ac2', x: 40, y: 0, label: '~' },
+      { id: 'p', x: 0, y: -40, label: '+' },
+      { id: 'n', x: 0, y: 40, label: '−' },
+    ],
+    defaults: { vf: 0.7 },
+    props: [
+      { key: 'vf', label: 'Diode Vf (V)', type: 'number', step: 0.1, min: 0.2, max: 1.5 },
+    ],
+    formatVal: () => 'AC→DC',
+    svg: () => `
+      <line class="comp-stroke" x1="-40" y1="0" x2="-24" y2="0"/>
+      <line class="comp-stroke" x1="24" y1="0" x2="40" y2="0"/>
+      <line class="comp-stroke" x1="0" y1="-40" x2="0" y2="-24"/>
+      <line class="comp-stroke" x1="0" y1="24" x2="0" y2="40"/>
+      <polygon class="comp-body" points="0,-24 24,0 0,24 -24,0"/>
+      <text x="0" y="-10" text-anchor="middle" fill="var(--comp-label)" font-size="9" font-family="monospace" font-weight="700">+</text>
+      <text x="0" y="16" text-anchor="middle" fill="var(--comp-label)" font-size="9" font-family="monospace" font-weight="700">−</text>
+      <text x="-13" y="3" text-anchor="middle" fill="var(--comp-stroke)" font-size="9" font-family="monospace">~</text>
+      <text x="13" y="3" text-anchor="middle" fill="var(--comp-stroke)" font-size="9" font-family="monospace">~</text>
+    `,
+  },
+
+  switch_spdt: {
+    type: 'switch_spdt',
+    category: 'passive',
+    refPrefix: 'SW',
+    nameEn: 'SPDT Switch',
+    nameAr: 'مفتاح تحويل SPDT',
+    pins: [
+      { id: 'com', x: -40, y: 0, label: 'C' },
+      { id: 'no', x: 40, y: -20, label: 'A' },
+      { id: 'nc', x: 40, y: 20, label: 'B' },
+    ],
+    defaults: { position: 0 }, // 0 -> A (no), 1 -> B (nc)
+    props: [{ key: 'position', label: 'Position (0=A, 1=B)', type: 'select', options: [0, 1] }],
+    interactive: true,
+    formatVal: (p) => (p.position ? 'POS B' : 'POS A'),
+    svg: (p) => `
+      <line class="comp-stroke" x1="-40" y1="0" x2="-16" y2="0"/>
+      <line class="comp-stroke" x1="16" y1="-20" x2="40" y2="-20"/>
+      <line class="comp-stroke" x1="16" y1="20" x2="40" y2="20"/>
+      <circle class="comp-fill" cx="-16" cy="0" r="3"/>
+      <circle class="comp-fill" cx="16" cy="-20" r="3"/>
+      <circle class="comp-fill" cx="16" cy="20" r="3"/>
+      <line x1="-16" y1="0" x2="15" y2="${p?.position ? '19' : '-19'}" stroke="#22c55e" stroke-width="2.6" stroke-linecap="round"/>
+    `,
+  },
+
+  push_btn: {
+    type: 'push_btn',
+    category: 'passive',
+    refPrefix: 'BTN',
+    nameEn: 'Push Button',
+    nameAr: 'زر ضغط لحظي',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '' },
+      { id: '2', x: 40, y: 0, label: '' },
+    ],
+    defaults: { closed: false },
+    props: [{ key: 'closed', label: 'Pressed', type: 'checkbox' }],
+    interactive: true,
+    formatVal: (p) => (p.closed ? 'PUSH' : 'OPEN'),
+    svg: (p) => `
+      <line class="comp-stroke" x1="-40" y1="0" x2="-16" y2="0"/>
+      <line class="comp-stroke" x1="16" y1="0" x2="40" y2="0"/>
+      <circle class="comp-fill" cx="-16" cy="0" r="3"/>
+      <circle class="comp-fill" cx="16" cy="0" r="3"/>
+      <line x1="-18" y1="${p?.closed ? '-2' : '-11'}" x2="18" y2="${p?.closed ? '-2' : '-11'}" stroke="${p?.closed ? '#22c55e' : '#f59e0b'}" stroke-width="2.5"/>
+      <line x1="0" y1="${p?.closed ? '-2' : '-11'}" x2="0" y2="${p?.closed ? '-14' : '-22'}" stroke="var(--comp-stroke)" stroke-width="2"/>
+    `,
+  },
+
+  lamp: {
+    type: 'lamp',
+    category: 'passive',
+    refPrefix: 'LMP',
+    nameEn: 'DC Lamp',
+    nameAr: 'مصباح كهربائي',
+    pins: [
+      { id: '1', x: -40, y: 0, label: '' },
+      { id: '2', x: 40, y: 0, label: '' },
+    ],
+    defaults: { resistance: 100, ratedPower: 0.5 },
+    props: [
+      { key: 'resistance', label: 'Resistance (Ω)', type: 'number', step: 10, min: 1 },
+      { key: 'ratedPower', label: 'Rated Power (W)', type: 'number', step: 0.1, min: 0.05 },
+    ],
+    formatVal: (p) => `${p.resistance}Ω`,
+    svg: (_p, simInfo) => {
+      const glow = Math.max(0, Math.min(1, simInfo?.glow ?? 0));
+      return `
+        ${glow > 0.05 ? `<circle cx="0" cy="0" r="${18 + glow * 14}" fill="#facc15" opacity="${(glow * 0.6).toFixed(2)}" filter="url(#glow-led)"/>` : ''}
+        <line class="comp-stroke" x1="-40" y1="0" x2="-18" y2="0"/>
+        <line class="comp-stroke" x1="18" y1="0" x2="40" y2="0"/>
+        <circle cx="0" cy="0" r="18" fill="${glow > 0.1 ? '#fef08a' : 'var(--comp-fill)'}" fill-opacity="${glow > 0.1 ? (0.35 + glow * 0.55).toFixed(2) : 1}" stroke="${glow > 0.1 ? '#facc15' : 'var(--comp-stroke)'}" stroke-width="2"/>
+        <path class="comp-stroke" d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="${glow > 0.1 ? '#eab308' : 'var(--comp-stroke)'}" stroke-width="1.8"/>
+      `;
+    },
+  },
 };
+
+function makeRegSvg(title, thirdLabel = 'GND') {
+  return `
+    <rect class="comp-body" x="-30" y="-20" width="60" height="44" rx="5"/>
+    <line class="comp-stroke" x1="-40" y1="0" x2="-30" y2="0"/>
+    <line class="comp-stroke" x1="30" y1="0" x2="40" y2="0"/>
+    <line class="comp-stroke" x1="0" y1="24" x2="0" y2="40"/>
+    <text x="-25" y="3" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">IN</text>
+    <text x="25" y="3" text-anchor="end" fill="var(--comp-stroke)" font-size="6.8" font-family="monospace">OUT</text>
+    <text x="0" y="19" text-anchor="middle" fill="var(--comp-stroke)" font-size="6.5" font-family="monospace">${thirdLabel}</text>
+    <text x="0" y="-6" text-anchor="middle" fill="var(--comp-label)" font-size="7.8" font-family="monospace" font-weight="700">${title}</text>
+  `;
+}
 
 function makeGateDef(type, nameEn, nameAr, inputIds, partNumber, shapeFn) {
   return {

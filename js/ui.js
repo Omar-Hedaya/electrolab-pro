@@ -180,11 +180,27 @@ function updateLibTabsUI() {
   });
 }
 
-function renderLibraryGrid(category) {
+let libSearchBound = false;
+function renderLibraryGrid(category, query = '') {
   const grid = document.getElementById('library-grid');
   if (!grid) return;
+  if (!libSearchBound) {
+    libSearchBound = true;
+    document.getElementById('lib-search')?.addEventListener('input', (e) => {
+      renderLibraryGrid(activeLibTab, e.target.value);
+    });
+  }
+  const q = (query || document.getElementById('lib-search')?.value || '').trim().toLowerCase();
   grid.innerHTML = '';
-  const items = Object.values(COMPONENT_DEFS).filter((d) => d.category === category);
+  const items = Object.values(COMPONENT_DEFS).filter((d) => {
+    if (!q) return d.category === category;
+    const hay = `${d.nameEn} ${d.nameAr} ${d.type} ${d.partNumber || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+  if (items.length === 0) {
+    grid.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:12px;padding:18px 0">لا توجد نتائج مطابقة لـ "${q}"</p>`;
+    return;
+  }
   for (const def of items) {
     const card = document.createElement('button');
     card.className = 'lib-card';
@@ -202,6 +218,32 @@ function renderLibraryGrid(category) {
     });
     grid.appendChild(card);
   }
+}
+
+const UNIT_PRESETS = {
+  R: [
+    { label: 'Ω', mult: 1 },
+    { label: 'kΩ', mult: 1e3 },
+    { label: 'MΩ', mult: 1e6 },
+  ],
+  C: [
+    { label: 'pF', mult: 1e-12 },
+    { label: 'nF', mult: 1e-9 },
+    { label: 'µF', mult: 1e-6 },
+    { label: 'mF', mult: 1e-3 },
+  ],
+  L: [
+    { label: 'µH', mult: 1e-6 },
+    { label: 'mH', mult: 1e-3 },
+    { label: 'H', mult: 1 },
+  ],
+};
+
+function getUnitKind(key) {
+  if (key === 'resistance' || key === 'rm') return 'R';
+  if (key === 'capacitance') return 'C';
+  if (key === 'inductance') return 'L';
+  return null;
 }
 
 export function openPropsInspector(compId) {
@@ -229,9 +271,13 @@ export function openPropsInspector(compId) {
   const refRow = document.createElement('div');
   refRow.className = 'prop-row';
   refRow.innerHTML = `<label><span>Reference</span></label><input class="text-input ltr" type="text" value="${comp.ref}" />`;
-  refRow.querySelector('input').addEventListener('input', (e) => {
+  const refInput = refRow.querySelector('input');
+  refInput.addEventListener('input', (e) => {
     comp.ref = e.target.value.trim() || comp.ref;
     renderAll();
+  });
+  refInput.addEventListener('change', () => {
+    pushHistory();
   });
   body.appendChild(refRow);
 
@@ -240,6 +286,7 @@ export function openPropsInspector(compId) {
     const row = document.createElement('div');
     row.className = 'prop-row';
     const curVal = comp.params[prop.key];
+    const unitKind = prop.type === 'number' ? getUnitKind(prop.key) : null;
 
     if (prop.type === 'range') {
       row.innerHTML = `
@@ -260,7 +307,7 @@ export function openPropsInspector(compId) {
         <label style="align-items:center"><span>${prop.label}</span><input type="checkbox" ${curVal ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--accent)"/></label>
       `;
       row.querySelector('input').addEventListener('change', (e) => {
-        comp.params[prop.key] = comp.type === 'logic_in' ? (e.target.checked ? 1 : 0) : e.target.checked;
+        comp.params[prop.key] = (comp.type === 'logic_in' || comp.type === 'dip_switch4') ? (e.target.checked ? 1 : 0) : e.target.checked;
         pushHistory();
         renderAll();
         simCallbacks?.onCircuitEdited();
@@ -275,6 +322,39 @@ export function openPropsInspector(compId) {
         renderAll();
         simCallbacks?.onCircuitEdited();
       });
+    } else if (unitKind) {
+      const units = UNIT_PRESETS[unitKind];
+      const absV = Math.abs(Number(curVal) || 0);
+      let chosen = units[0];
+      for (const u of units) {
+        if (absV >= u.mult * 0.999) chosen = u;
+      }
+      const scaled = (Number(curVal) || 0) / chosen.mult;
+      const displayVal = Number(scaled.toPrecision(4));
+      const opts = units.map((u) => `<option value="${u.mult}" ${u.mult === chosen.mult ? 'selected' : ''}>${u.label}</option>`).join('');
+      row.innerHTML = `
+        <label><span>${prop.label.replace(/\s*\([^)]*\)/, '')}</span></label>
+        <div class="unit-input-row">
+          <input class="text-input ltr" type="number" step="any" value="${displayVal}" />
+          <select class="ltr">${opts}</select>
+        </div>
+      `;
+      const numEl = row.querySelector('input');
+      const unitEl = row.querySelector('select');
+      const applyVal = () => {
+        const num = parseFloat(numEl.value);
+        const mult = parseFloat(unitEl.value) || 1;
+        if (!Number.isFinite(num)) return;
+        let v = num * mult;
+        if (prop.min != null) v = Math.max(prop.min, v);
+        if (prop.max != null) v = Math.min(prop.max, v);
+        comp.params[prop.key] = v;
+        pushHistory();
+        renderAll();
+        simCallbacks?.onCircuitEdited();
+      };
+      numEl.addEventListener('change', applyVal);
+      unitEl.addEventListener('change', applyVal);
     } else {
       row.innerHTML = `<label><span>${prop.label}</span></label><input class="text-input ltr" type="number" step="${prop.step || 'any'}" value="${curVal}" />`;
       row.querySelector('input').addEventListener('change', (e) => {

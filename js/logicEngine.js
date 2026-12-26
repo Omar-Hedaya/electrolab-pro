@@ -82,6 +82,10 @@ export class LogicEngine {
           ? inputOverrides.get(c.id)
           : (c.params?.value ? 1 : 0);
         setNetVal(c.id, 'out', val);
+      } else if (c.type === 'dip_switch4') {
+        for (let i = 0; i < 4; i++) {
+          setNetVal(c.id, `q${i}`, c.params?.[`b${i}`] ? 1 : 0);
+        }
       } else if (c.type === 'clock') {
         const val = c.params?.value ? 1 : 0;
         setNetVal(c.id, 'out', val);
@@ -247,6 +251,114 @@ export class LogicEngine {
                 if (setNetVal(c.id, `y${i}`, 'X')) changed = true;
               }
             }
+            break;
+          }
+          case 'half_adder': {
+            const a = getNetVal(c.id, 'a');
+            const b = getNetVal(c.id, 'b');
+            if (setNetVal(c.id, 's', logicXOR(a, b))) changed = true;
+            if (setNetVal(c.id, 'c', logicAND(a, b))) changed = true;
+            break;
+          }
+          case 'full_adder': {
+            const a = getNetVal(c.id, 'a');
+            const b = getNetVal(c.id, 'b');
+            const ci = getNetVal(c.id, 'cin');
+            const axorb = logicXOR(a, b);
+            const s = logicXOR(axorb, ci);
+            const co = logicOR(logicAND(a, b), logicAND(axorb, ci));
+            if (setNetVal(c.id, 's', s)) changed = true;
+            if (setNetVal(c.id, 'cout', co)) changed = true;
+            break;
+          }
+          case 'adder_4bit': {
+            const cin = getNetVal(c.id, 'cin') === 1 ? 1 : 0;
+            let aVal = 0, bVal = 0;
+            for (let i = 0; i < 4; i++) {
+              if (getNetVal(c.id, `a${i}`) === 1) aVal |= (1 << i);
+              if (getNetVal(c.id, `b${i}`) === 1) bVal |= (1 << i);
+            }
+            const sum = aVal + bVal + cin;
+            for (let i = 0; i < 4; i++) {
+              if (setNetVal(c.id, `s${i}`, (sum >> i) & 1)) changed = true;
+            }
+            if (setNetVal(c.id, 'cout', (sum >> 4) & 1)) changed = true;
+            break;
+          }
+          case 'comp_4bit': {
+            let aVal = 0, bVal = 0;
+            for (let i = 0; i < 4; i++) {
+              if (getNetVal(c.id, `a${i}`) === 1) aVal |= (1 << i);
+              if (getNetVal(c.id, `b${i}`) === 1) bVal |= (1 << i);
+            }
+            if (setNetVal(c.id, 'agt', aVal > bVal ? 1 : 0)) changed = true;
+            if (setNetVal(c.id, 'aeq', aVal === bVal ? 1 : 0)) changed = true;
+            if (setNetVal(c.id, 'alt', aVal < bVal ? 1 : 0)) changed = true;
+            break;
+          }
+          case 'bcd_7seg': {
+            const b0 = getNetVal(c.id, 'd0') === 1 ? 1 : 0;
+            const b1 = getNetVal(c.id, 'd1') === 1 ? 2 : 0;
+            const b2 = getNetVal(c.id, 'd2') === 1 ? 4 : 0;
+            const b3 = getNetVal(c.id, 'd3') === 1 ? 8 : 0;
+            const BCD_MAP = [
+              [1,1,1,1,1,1,0], [0,1,1,0,0,0,0], [1,1,0,1,1,0,1], [1,1,1,1,0,0,1],
+              [0,1,1,0,0,1,1], [1,0,1,1,0,1,1], [1,0,1,1,1,1,1], [1,1,1,0,0,0,0],
+              [1,1,1,1,1,1,1], [1,1,1,1,0,1,1], [0,0,0,0,0,0,0], [0,0,0,0,0,0,0],
+              [0,0,0,0,0,0,0], [0,0,0,0,0,0,0], [0,0,0,0,0,0,0], [0,0,0,0,0,0,0],
+            ];
+            const segs = BCD_MAP[(b0 | b1 | b2 | b3) & 15];
+            const names = ['a','b','c','d','e','f','g'];
+            for (let i = 0; i < 7; i++) {
+              if (setNetVal(c.id, names[i], segs[i])) changed = true;
+            }
+            break;
+          }
+          case 'mux_8to1': {
+            const s0 = getNetVal(c.id, 's0');
+            const s1 = getNetVal(c.id, 's1');
+            const s2 = getNetVal(c.id, 's2');
+            let y = 'X';
+            if ((s0 === 0 || s0 === 1) && (s1 === 0 || s1 === 1) && (s2 === 0 || s2 === 1)) {
+              const sel = (s2 << 2) | (s1 << 1) | s0;
+              y = getNetVal(c.id, `d${sel}`);
+            }
+            if (setNetVal(c.id, 'out', y)) changed = true;
+            break;
+          }
+          case 'enc_8to3': {
+            let found = -1;
+            for (let i = 7; i >= 0; i--) {
+              if (getNetVal(c.id, `d${i}`) === 1) { found = i; break; }
+            }
+            if (found >= 0) {
+              if (setNetVal(c.id, 'a0', (found >> 0) & 1)) changed = true;
+              if (setNetVal(c.id, 'a1', (found >> 1) & 1)) changed = true;
+              if (setNetVal(c.id, 'a2', (found >> 2) & 1)) changed = true;
+              if (setNetVal(c.id, 'gs', 1)) changed = true;
+            } else {
+              if (setNetVal(c.id, 'a0', 0)) changed = true;
+              if (setNetVal(c.id, 'a1', 0)) changed = true;
+              if (setNetVal(c.id, 'a2', 0)) changed = true;
+              if (setNetVal(c.id, 'gs', 0)) changed = true;
+            }
+            break;
+          }
+          case 'counter_bcd': {
+            const st = this.compStates.get(c.id) || { count: 0, prevClk: 0 };
+            const clk = getNetVal(c.id, 'clk');
+            const rst = getNetVal(c.id, 'rst');
+            if (rst === 1) {
+              st.count = 0;
+            } else if (clk === 1 && st.prevClk === 0) {
+              st.count = (st.count + 1) % 10;
+            }
+            st.prevClk = clk === 1 ? 1 : 0;
+            this.compStates.set(c.id, st);
+            if (setNetVal(c.id, 'q0', (st.count >> 0) & 1)) changed = true;
+            if (setNetVal(c.id, 'q1', (st.count >> 1) & 1)) changed = true;
+            if (setNetVal(c.id, 'q2', (st.count >> 2) & 1)) changed = true;
+            if (setNetVal(c.id, 'q3', (st.count >> 3) & 1)) changed = true;
             break;
           }
           default:

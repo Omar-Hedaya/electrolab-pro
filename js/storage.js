@@ -122,8 +122,8 @@ function buildStandaloneSVG(svgElement, lightMode = false) {
   for (const c of state.components) {
     minX = Math.min(minX, c.x - 80);
     maxX = Math.max(maxX, c.x + 120);
-    minY = Math.min(minY, c.y - 80);
-    maxY = Math.max(maxY, c.y + 80);
+    minY = Math.min(minY, c.y - 110);
+    maxY = Math.max(maxY, c.y + 110);
   }
   if (!Number.isFinite(minX)) {
     minX = -200; maxX = 200; minY = -150; maxY = 150;
