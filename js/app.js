@@ -69,10 +69,40 @@ function runSingleStep(dtRealSec = 0.016) {
     logicEngine.tickClocks(state.components, dtRealSec);
     state.logicResult = logicEngine.evaluate(state.components, state.netlist);
     state.simTime += dtRealSec;
+    recordLogicSamples();
   }
 
   updateSimStatusUI();
   updateTimeReadout();
+}
+
+function recordLogicSamples() {
+  if (!state.logicResult?.netValues) return;
+  const MAX_LOGIC_SAMPLES = 240;
+  const push = (label, val) => {
+    if (!state.logicSamples.has(label)) state.logicSamples.set(label, []);
+    const arr = state.logicSamples.get(label);
+    arr.push({ t: state.simTime, v: val === 1 ? 1 : val === 0 ? 0 : 'X' });
+    if (arr.length > MAX_LOGIC_SAMPLES) arr.shift();
+  };
+  const getPinVal = (compId, pinId) => {
+    const net = state.netlist.pinToNet.get(`${compId}:${pinId}`);
+    return state.logicResult.netValues.get(net) ?? 'X';
+  };
+
+  for (const c of state.components) {
+    if (c.type === 'clock') push(c.ref, c.params?.value ? 1 : 0);
+    else if (c.type === 'counter_4bit' || c.type === 'shift_reg') {
+      push(`${c.ref}.Q0`, getPinVal(c.id, 'q0'));
+      push(`${c.ref}.Q1`, getPinVal(c.id, 'q1'));
+      push(`${c.ref}.Q2`, getPinVal(c.id, 'q2'));
+      push(`${c.ref}.Q3`, getPinVal(c.id, 'q3'));
+    } else if (c.type === 'ff_d' || c.type === 'ff_jk' || c.type === 'ff_t') {
+      push(`${c.ref}.Q`, getPinVal(c.id, 'q'));
+    } else if (c.type === 'logic_probe') {
+      push(c.ref, getPinVal(c.id, 'in'));
+    }
+  }
 }
 
 function updateTimeReadout() {
@@ -154,6 +184,7 @@ function resetSim() {
   state.dcResult = null;
   state.logicResult = null;
   state.scopeSamples.clear();
+  state.logicSamples.clear();
   rebuildNetlistAndMode();
   updateSimStatusUI();
   updateTimeReadout();

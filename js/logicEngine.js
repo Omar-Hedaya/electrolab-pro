@@ -189,6 +189,66 @@ export class LogicEngine {
             if (setNetVal(c.id, 'q3', (st.count >> 3) & 1)) changed = true;
             break;
           }
+          case 'shift_reg': {
+            const st = this.compStates.get(c.id) || { q: [0, 0, 0, 0], prevClk: 0, bits: '0000' };
+            const clk = getNetVal(c.id, 'clk');
+            const rst = getNetVal(c.id, 'rst');
+            const din = getNetVal(c.id, 'din') === 1 ? 1 : 0;
+            if (rst === 1) {
+              st.q = [0, 0, 0, 0];
+            } else if (clk === 1 && st.prevClk === 0) {
+              st.q = [din, st.q[0], st.q[1], st.q[2]];
+            }
+            st.prevClk = clk === 1 ? 1 : 0;
+            st.bits = st.q.join('');
+            this.compStates.set(c.id, st);
+            for (let i = 0; i < 4; i++) {
+              if (setNetVal(c.id, `q${i}`, st.q[i])) changed = true;
+            }
+            break;
+          }
+          case 'mux_4to1': {
+            const s0 = getNetVal(c.id, 's0');
+            const s1 = getNetVal(c.id, 's1');
+            let y = 'X';
+            if ((s0 === 0 || s0 === 1) && (s1 === 0 || s1 === 1)) {
+              const sel = (s1 << 1) | s0;
+              y = getNetVal(c.id, `d${sel}`);
+            }
+            if (setNetVal(c.id, 'out', y)) changed = true;
+            break;
+          }
+          case 'dec_2to4': {
+            const a0 = getNetVal(c.id, 'a0');
+            const a1 = getNetVal(c.id, 'a1');
+            if ((a0 === 0 || a0 === 1) && (a1 === 0 || a1 === 1)) {
+              const sel = (a1 << 1) | a0;
+              for (let i = 0; i < 4; i++) {
+                if (setNetVal(c.id, `y${i}`, i === sel ? 1 : 0)) changed = true;
+              }
+            } else {
+              for (let i = 0; i < 4; i++) {
+                if (setNetVal(c.id, `y${i}`, 'X')) changed = true;
+              }
+            }
+            break;
+          }
+          case 'dec_3to8': {
+            const a0 = getNetVal(c.id, 'a0');
+            const a1 = getNetVal(c.id, 'a1');
+            const a2 = getNetVal(c.id, 'a2');
+            if ((a0 === 0 || a0 === 1) && (a1 === 0 || a1 === 1) && (a2 === 0 || a2 === 1)) {
+              const sel = (a2 << 2) | (a1 << 1) | a0;
+              for (let i = 0; i < 8; i++) {
+                if (setNetVal(c.id, `y${i}`, i === sel ? 1 : 0)) changed = true;
+              }
+            } else {
+              for (let i = 0; i < 8; i++) {
+                if (setNetVal(c.id, `y${i}`, 'X')) changed = true;
+              }
+            }
+            break;
+          }
           default:
             break;
         }

@@ -9,6 +9,7 @@ import {
 import {
   generateKCLKVLEquations, calculateTheveninNorton, generateTruthTable, renderNodesTable,
 } from './analyzers.js';
+import { generateACPhasorReport, renderBodePlot } from './acSolver.js';
 import { TEMPLATES } from './templates.js';
 import {
   listProjects, saveProject, openProject, deleteProject,
@@ -334,6 +335,7 @@ function bindBottomSheet() {
       });
       document.querySelectorAll('.sheet-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
       if (sheetLevel === 'collapsed') setSheetLevel('half');
+      if (target === 'ac') populateACNodeSelect();
       if (target === 'thevenin') populateTheveninNodeSelects();
       if (target === 'nodes') refreshNodesTab();
       if (target === 'scope') setTimeout(() => scopeRef?.render(), 50);
@@ -364,6 +366,16 @@ function bindBottomSheet() {
   });
   document.getElementById('scope-clear')?.addEventListener('click', () => scopeRef?.clear());
 
+  // AC Phasor & Bode Plot button
+  document.getElementById('btn-run-ac')?.addEventListener('click', () => {
+    const freq = Math.max(0.1, Number(document.getElementById('ac-freq-input')?.value) || 1000);
+    const outNetId = Number(document.getElementById('ac-out-node')?.value ?? 1);
+    const acOut = document.getElementById('ac-output');
+    if (acOut) acOut.innerHTML = generateACPhasorReport(state.components, state.netlist, freq);
+    const bodeCanvas = document.getElementById('bode-canvas');
+    if (bodeCanvas) renderBodePlot(bodeCanvas, state.components, state.netlist, outNetId);
+  });
+
   // Analyzer buttons
   document.getElementById('btn-gen-equations')?.addEventListener('click', () => {
     const out = document.getElementById('equations-output');
@@ -379,6 +391,14 @@ function bindBottomSheet() {
     const out = document.getElementById('truthtable-output');
     if (out) out.innerHTML = generateTruthTable(state.components, state.netlist);
   });
+}
+
+function populateACNodeSelect() {
+  const sel = document.getElementById('ac-out-node');
+  if (!sel) return;
+  const nets = (state.netlist?.nets || []).filter((n) => n.id !== 0);
+  sel.innerHTML = nets.map((n) => `<option value="${n.id}">${n.label}</option>`).join('');
+  if (nets.length > 0) sel.value = String(nets[nets.length - 1].id);
 }
 
 function populateTheveninNodeSelects() {
@@ -402,7 +422,7 @@ export function refreshNodesTab() {
 }
 
 function clearAnalyzerOutputs() {
-  for (const id of ['equations-output', 'thevenin-output', 'truthtable-output']) {
+  for (const id of ['equations-output', 'thevenin-output', 'truthtable-output', 'ac-output']) {
     const el = document.getElementById(id);
     if (el) el.innerHTML = '';
   }
@@ -462,6 +482,19 @@ function bindToolsPanel() {
   document.getElementById('btn-export-png-light')?.addEventListener('click', async () => {
     await exportSchematicPNG(getSvgElement(), true);
     showToast('تم تصدير PNG للطباعة', 'success');
+  });
+  document.getElementById('btn-clear-wires')?.addEventListener('click', () => {
+    if (state.wires.length === 0) {
+      showToast('لا توجد أسلاك لمسحها');
+      return;
+    }
+    state.wires = [];
+    state.selectedWireId = null;
+    pushHistory();
+    renderAll();
+    simCallbacks?.onCircuitEdited();
+    closeAllDrawers();
+    showToast('تم مسح جميع الأسلاك (يمكن التراجع)');
   });
   document.getElementById('btn-clear-canvas')?.addEventListener('click', () => {
     loadCircuitData({ components: [], wires: [], nextIdCounter: 1 }, 'Untitled', true);
@@ -555,6 +588,16 @@ function bindStateEvents() {
   on('viewChanged', updateZoomButton);
   on('selectionChanged', updateSelectionPill);
   on('openProps', (compId) => openPropsInspector(compId));
+  let hintTimer = null;
+  on('quickHint', (html) => {
+    const el = document.getElementById('quick-ohm-hint');
+    if (!el) return;
+    if (!html) { el.classList.add('hidden'); return; }
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+  });
   on('wireDraft', ({ active }) => {
     const txt = document.getElementById('mode-banner-text');
     const banner = document.getElementById('mode-banner');

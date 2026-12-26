@@ -762,6 +762,288 @@ export const COMPONENT_DEFS = {
       `;
     },
   },
+
+  // ========== DEPENDENT SOURCES (Controlled) ==========
+  vcvs: {
+    type: 'vcvs',
+    category: 'passive',
+    refPrefix: 'E',
+    nameEn: 'VCVS',
+    nameAr: 'مصدر جهد تابع لجهد',
+    pins: [
+      { id: '+', x: 20, y: -40, label: '+' },
+      { id: '-', x: 20, y: 40, label: '−' },
+      { id: 'cp', x: -40, y: -20, label: '+c' },
+      { id: 'cn', x: -40, y: 20, label: '−c' },
+    ],
+    defaults: { gain: 2 },
+    props: [
+      { key: 'gain', label: 'Gain μ (V/V)', type: 'number', step: 0.5 },
+    ],
+    formatVal: (p) => `μ=${p.gain}`,
+    svg: () => `
+      <line class="comp-stroke" x1="20" y1="-40" x2="20" y2="-20"/>
+      <line class="comp-stroke" x1="20" y1="20" x2="20" y2="40"/>
+      <polygon class="comp-body" points="20,-20 40,0 20,20 0,0"/>
+      <path class="comp-stroke" d="M16 -6h8M20 -10v8" stroke-width="1.7"/>
+      <path class="comp-stroke" d="M16 7h8" stroke-width="1.7"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-20" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-20" y2="20"/>
+      <line class="comp-stroke" x1="-20" y1="-20" x2="-20" y2="20" stroke-dasharray="3 2"/>
+      <text x="-28" y="-12" fill="var(--comp-label)" font-size="8" font-family="monospace">+</text>
+      <text x="-28" y="17" fill="var(--comp-label)" font-size="8" font-family="monospace">−</text>
+      <line class="comp-stroke" x1="-18" y1="0" x2="0" y2="0" stroke-dasharray="2 2"/>
+    `,
+  },
+
+  vccs: {
+    type: 'vccs',
+    category: 'passive',
+    refPrefix: 'G',
+    nameEn: 'VCCS',
+    nameAr: 'مصدر تيار تابع لجهد',
+    pins: [
+      { id: '+', x: 20, y: -40, label: '↑' },
+      { id: '-', x: 20, y: 40, label: '' },
+      { id: 'cp', x: -40, y: -20, label: '+c' },
+      { id: 'cn', x: -40, y: 20, label: '−c' },
+    ],
+    defaults: { gm: 0.01 },
+    props: [
+      { key: 'gm', label: 'Transconductance gm (S)', type: 'number', step: 0.005 },
+    ],
+    formatVal: (p) => `gm=${p.gm}S`,
+    svg: () => `
+      <line class="comp-stroke" x1="20" y1="-40" x2="20" y2="-20"/>
+      <line class="comp-stroke" x1="20" y1="20" x2="20" y2="40"/>
+      <polygon class="comp-body" points="20,-20 40,0 20,20 0,0"/>
+      <line class="comp-stroke" x1="20" y1="10" x2="20" y2="-7"/>
+      <polygon class="comp-fill" points="20,-12 15,-4 25,-4"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-20" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-20" y2="20"/>
+      <line class="comp-stroke" x1="-20" y1="-20" x2="-20" y2="20" stroke-dasharray="3 2"/>
+      <text x="-28" y="-12" fill="var(--comp-label)" font-size="8" font-family="monospace">+</text>
+      <text x="-28" y="17" fill="var(--comp-label)" font-size="8" font-family="monospace">−</text>
+      <line class="comp-stroke" x1="-18" y1="0" x2="0" y2="0" stroke-dasharray="2 2"/>
+    `,
+  },
+
+  ccvs: {
+    type: 'ccvs',
+    category: 'passive',
+    refPrefix: 'H',
+    nameEn: 'CCVS',
+    nameAr: 'مصدر جهد تابع لتيار',
+    pins: [
+      { id: '+', x: 20, y: -40, label: '+' },
+      { id: '-', x: 20, y: 40, label: '−' },
+      { id: 'cp', x: -40, y: -20, label: 'Is+' },
+      { id: 'cn', x: -40, y: 20, label: 'Is−' },
+    ],
+    defaults: { rm: 1000 },
+    props: [
+      { key: 'rm', label: 'Transresistance rm (Ω)', type: 'number', step: 100 },
+    ],
+    formatVal: (p) => `rm=${formatShortR(Number(p.rm) || 0)}`,
+    svg: () => `
+      <line class="comp-stroke" x1="20" y1="-40" x2="20" y2="-20"/>
+      <line class="comp-stroke" x1="20" y1="20" x2="20" y2="40"/>
+      <polygon class="comp-body" points="20,-20 40,0 20,20 0,0"/>
+      <path class="comp-stroke" d="M16 -6h8M20 -10v8" stroke-width="1.7"/>
+      <path class="comp-stroke" d="M16 7h8" stroke-width="1.7"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-20" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-20" y2="20"/>
+      <line class="comp-stroke" x1="-20" y1="-20" x2="-20" y2="20" stroke-width="2.4"/>
+      <polygon class="comp-fill" points="-20,7 -24,-2 -16,-2"/>
+      <line class="comp-stroke" x1="-18" y1="0" x2="0" y2="0" stroke-dasharray="2 2"/>
+    `,
+  },
+
+  cccs: {
+    type: 'cccs',
+    category: 'passive',
+    refPrefix: 'F',
+    nameEn: 'CCCS',
+    nameAr: 'مصدر تيار تابع لتيار',
+    pins: [
+      { id: '+', x: 20, y: -40, label: '↑' },
+      { id: '-', x: 20, y: 40, label: '' },
+      { id: 'cp', x: -40, y: -20, label: 'Is+' },
+      { id: 'cn', x: -40, y: 20, label: 'Is−' },
+    ],
+    defaults: { alpha: 2 },
+    props: [
+      { key: 'alpha', label: 'Current Gain α (A/A)', type: 'number', step: 0.5 },
+    ],
+    formatVal: (p) => `α=${p.alpha}`,
+    svg: () => `
+      <line class="comp-stroke" x1="20" y1="-40" x2="20" y2="-20"/>
+      <line class="comp-stroke" x1="20" y1="20" x2="20" y2="40"/>
+      <polygon class="comp-body" points="20,-20 40,0 20,20 0,0"/>
+      <line class="comp-stroke" x1="20" y1="10" x2="20" y2="-7"/>
+      <polygon class="comp-fill" points="20,-12 15,-4 25,-4"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-20" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-20" y2="20"/>
+      <line class="comp-stroke" x1="-20" y1="-20" x2="-20" y2="20" stroke-width="2.4"/>
+      <polygon class="comp-fill" points="-20,7 -24,-2 -16,-2"/>
+      <line class="comp-stroke" x1="-18" y1="0" x2="0" y2="0" stroke-dasharray="2 2"/>
+    `,
+  },
+
+  // ========== ADDITIONAL DIGITAL LOGIC ICs ==========
+  shift_reg: {
+    type: 'shift_reg',
+    category: 'digital',
+    refPrefix: 'SR',
+    nameEn: 'Shift Register',
+    nameAr: 'مسجل إزاحة 4-بت',
+    partNumber: '74LS194',
+    pins: [
+      { id: 'din', x: -40, y: -20, label: 'DIN' },
+      { id: 'clk', x: -40, y: 0, label: 'CLK' },
+      { id: 'rst', x: -40, y: 20, label: 'RST' },
+      { id: 'q0', x: 40, y: -30, label: 'Q0' },
+      { id: 'q1', x: 40, y: -10, label: 'Q1' },
+      { id: 'q2', x: 40, y: 10, label: 'Q2' },
+      { id: 'q3', x: 40, y: 30, label: 'Q3' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: (_p, s) => s?.bits != null ? s.bits : 'SIPO',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-34" y2="0"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      <line class="comp-stroke" x1="34" y1="-30" x2="40" y2="-30"/>
+      <line class="comp-stroke" x1="34" y1="-10" x2="40" y2="-10"/>
+      <line class="comp-stroke" x1="34" y1="10" x2="40" y2="10"/>
+      <line class="comp-stroke" x1="34" y1="30" x2="40" y2="30"/>
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="7" font-family="monospace">DIN</text>
+      <text x="-29" y="3" fill="var(--comp-stroke)" font-size="7" font-family="monospace">CLK</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="7" font-family="monospace">RST</text>
+      <text x="29" y="-27" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Q0</text>
+      <text x="29" y="-7" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Q1</text>
+      <text x="29" y="13" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Q2</text>
+      <text x="29" y="33" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Q3</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8" font-family="monospace" font-weight="700">SR4</text>
+    `,
+  },
+
+  mux_4to1: {
+    type: 'mux_4to1',
+    category: 'digital',
+    refPrefix: 'MUX',
+    nameEn: 'MUX 4:1',
+    nameAr: 'منتخب 4:1',
+    partNumber: '74LS153',
+    pins: [
+      { id: 'd0', x: -40, y: -30, label: 'D0' },
+      { id: 'd1', x: -40, y: -10, label: 'D1' },
+      { id: 'd2', x: -40, y: 10, label: 'D2' },
+      { id: 'd3', x: -40, y: 30, label: 'D3' },
+      { id: 's0', x: -20, y: 60, label: 'S0' },
+      { id: 's1', x: 20, y: 60, label: 'S1' },
+      { id: 'out', x: 40, y: 0, label: 'Y' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '4:1',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-30" x2="-34" y2="-30"/>
+      <line class="comp-stroke" x1="-40" y1="-10" x2="-34" y2="-10"/>
+      <line class="comp-stroke" x1="-40" y1="10" x2="-34" y2="10"/>
+      <line class="comp-stroke" x1="-40" y1="30" x2="-34" y2="30"/>
+      <line class="comp-stroke" x1="-20" y1="44" x2="-20" y2="60"/>
+      <line class="comp-stroke" x1="20" y1="44" x2="20" y2="60"/>
+      <line class="comp-stroke" x1="34" y1="0" x2="40" y2="0"/>
+      <text x="-29" y="-27" fill="var(--comp-stroke)" font-size="7" font-family="monospace">D0</text>
+      <text x="-29" y="-7" fill="var(--comp-stroke)" font-size="7" font-family="monospace">D1</text>
+      <text x="-29" y="13" fill="var(--comp-stroke)" font-size="7" font-family="monospace">D2</text>
+      <text x="-29" y="33" fill="var(--comp-stroke)" font-size="7" font-family="monospace">D3</text>
+      <text x="-20" y="39" text-anchor="middle" fill="var(--comp-stroke)" font-size="7" font-family="monospace">S0</text>
+      <text x="20" y="39" text-anchor="middle" fill="var(--comp-stroke)" font-size="7" font-family="monospace">S1</text>
+      <text x="29" y="3" text-anchor="end" fill="var(--comp-stroke)" font-size="7.5" font-family="monospace">Y</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8.2" font-family="monospace" font-weight="700">MUX</text>
+    `,
+  },
+
+  dec_2to4: {
+    type: 'dec_2to4',
+    category: 'digital',
+    refPrefix: 'DEC',
+    nameEn: 'Decoder 2:4',
+    nameAr: 'فاك شفرة 2:4',
+    partNumber: '74LS139',
+    pins: [
+      { id: 'a0', x: -40, y: -20, label: 'A0' },
+      { id: 'a1', x: -40, y: 20, label: 'A1' },
+      { id: 'y0', x: 40, y: -30, label: 'Y0' },
+      { id: 'y1', x: 40, y: -10, label: 'Y1' },
+      { id: 'y2', x: 40, y: 10, label: 'Y2' },
+      { id: 'y3', x: 40, y: 30, label: 'Y3' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '2:4',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-44" width="68" height="88" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      <line class="comp-stroke" x1="34" y1="-30" x2="40" y2="-30"/>
+      <line class="comp-stroke" x1="34" y1="-10" x2="40" y2="-10"/>
+      <line class="comp-stroke" x1="34" y1="10" x2="40" y2="10"/>
+      <line class="comp-stroke" x1="34" y1="30" x2="40" y2="30"/>
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">A0</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">A1</text>
+      <text x="29" y="-27" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Y0</text>
+      <text x="29" y="-7" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Y1</text>
+      <text x="29" y="13" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Y2</text>
+      <text x="29" y="33" text-anchor="end" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">Y3</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8" font-family="monospace" font-weight="700">2:4</text>
+    `,
+  },
+
+  dec_3to8: {
+    type: 'dec_3to8',
+    category: 'digital',
+    refPrefix: 'DEC',
+    nameEn: 'Decoder 3:8',
+    nameAr: 'فاك شفرة 3:8',
+    partNumber: '74LS138',
+    pins: [
+      { id: 'a0', x: -40, y: -20, label: 'A0' },
+      { id: 'a1', x: -40, y: 0, label: 'A1' },
+      { id: 'a2', x: -40, y: 20, label: 'A2' },
+      { id: 'y0', x: 40, y: -70, label: 'Y0' },
+      { id: 'y1', x: 40, y: -50, label: 'Y1' },
+      { id: 'y2', x: 40, y: -30, label: 'Y2' },
+      { id: 'y3', x: 40, y: -10, label: 'Y3' },
+      { id: 'y4', x: 40, y: 10, label: 'Y4' },
+      { id: 'y5', x: 40, y: 30, label: 'Y5' },
+      { id: 'y6', x: 40, y: 50, label: 'Y6' },
+      { id: 'y7', x: 40, y: 70, label: 'Y7' },
+    ],
+    defaults: {},
+    props: [],
+    formatVal: () => '3:8',
+    svg: () => `
+      <rect class="comp-body" x="-34" y="-82" width="68" height="164" rx="5"/>
+      <line class="comp-stroke" x1="-40" y1="-20" x2="-34" y2="-20"/>
+      <line class="comp-stroke" x1="-40" y1="0" x2="-34" y2="0"/>
+      <line class="comp-stroke" x1="-40" y1="20" x2="-34" y2="20"/>
+      ${[0,1,2,3,4,5,6,7].map((i) => {
+        const y = -70 + i * 20;
+        return `<line class="comp-stroke" x1="34" y1="${y}" x2="40" y2="${y}"/>
+                <text x="29" y="${y + 3}" text-anchor="end" fill="var(--comp-stroke)" font-size="7" font-family="monospace">Y${i}</text>`;
+      }).join('')}
+      <text x="-29" y="-17" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">A0</text>
+      <text x="-29" y="3" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">A1</text>
+      <text x="-29" y="23" fill="var(--comp-stroke)" font-size="7.2" font-family="monospace">A2</text>
+      <text x="0" y="3" text-anchor="middle" fill="var(--comp-label)" font-size="8.2" font-family="monospace" font-weight="700">3:8</text>
+    `,
+  },
 };
 
 function makeGateDef(type, nameEn, nameAr, inputIds, partNumber, shapeFn) {

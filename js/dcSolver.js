@@ -110,13 +110,14 @@ export function solveMNA({
   const numNodes = nonGroundNets.length;
 
   // Identify voltage-like branches (need extra MNA current rows)
-  const vBranches = [];
+  let numV = 0;
   for (const c of components) {
-    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp') {
-      vBranches.push(c);
+    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp' || c.type === 'vcvs' || c.type === 'cccs') {
+      numV += 1;
+    } else if (c.type === 'ccvs') {
+      numV += 2; // sense branch + controlled voltage output
     }
   }
-  const numV = vBranches.length;
   const size = numNodes + numV;
 
   // Initial voltage guess
@@ -325,6 +326,64 @@ export function solveMNA({
           stampV(vIdx++, nout, 0, vOutTarget);
           break;
         }
+        case 'vcvs': {
+          // V(+) - V(-) - mu * (V(cp) - V(cn)) = 0
+          const mu = Number(p.gain) || 0;
+          const row = numNodes + vIdx++;
+          const ip = netToIdx.get(getNet(c.id, '+'));
+          const ineg = netToIdx.get(getNet(c.id, '-'));
+          const icp = netToIdx.get(getNet(c.id, 'cp'));
+          const icn = netToIdx.get(getNet(c.id, 'cn'));
+          if (ip != null) { A[ip][row] += 1; A[row][ip] += 1; }
+          if (ineg != null) { A[ineg][row] -= 1; A[row][ineg] -= 1; }
+          if (icp != null) { A[row][icp] -= mu; }
+          if (icn != null) { A[row][icn] += mu; }
+          z[row] = 0;
+          break;
+        }
+        case 'vccs': {
+          // Current I = gm * (V(cp) - V(cn)) flows from '+' out to '-'
+          const gm = Number(p.gm) || 0;
+          const ip = netToIdx.get(getNet(c.id, '+'));
+          const ineg = netToIdx.get(getNet(c.id, '-'));
+          const icp = netToIdx.get(getNet(c.id, 'cp'));
+          const icn = netToIdx.get(getNet(c.id, 'cn'));
+          if (ip != null && icp != null) A[ip][icp] += gm;
+          if (ip != null && icn != null) A[ip][icn] -= gm;
+          if (ineg != null && icp != null) A[ineg][icp] -= gm;
+          if (ineg != null && icn != null) A[ineg][icn] += gm;
+          break;
+        }
+        case 'ccvs': {
+          // Row 1: 0V sense branch between cp and cn (current i_s)
+          const senseIdx = vIdx++;
+          const outIdx = vIdx++;
+          const rm = Number(p.rm) || 0;
+          stampV(senseIdx, getNet(c.id, 'cp'), getNet(c.id, 'cn'), 0);
+          // Row 2: V(+) - V(-) - rm * i_s = 0
+          const sRow = numNodes + senseIdx;
+          const oRow = numNodes + outIdx;
+          const ip = netToIdx.get(getNet(c.id, '+'));
+          const ineg = netToIdx.get(getNet(c.id, '-'));
+          if (ip != null) { A[ip][oRow] += 1; A[oRow][ip] += 1; }
+          if (ineg != null) { A[ineg][oRow] -= 1; A[oRow][ineg] -= 1; }
+          A[oRow][sRow] -= rm;
+          z[oRow] = 0;
+          break;
+        }
+        case 'cccs': {
+          // Sense branch 0V between cp and cn (current i_s)
+          const senseIdx = vIdx++;
+          const alpha = Number(p.alpha) || 0;
+          stampV(senseIdx, getNet(c.id, 'cp'), getNet(c.id, 'cn'), 0);
+          // Output current alpha * i_s flows from '+' to '-'
+          const sRow = numNodes + senseIdx;
+          const ip = netToIdx.get(getNet(c.id, '+'));
+          const ineg = netToIdx.get(getNet(c.id, '-'));
+          if (ip != null) A[ip][sRow] += alpha;
+          if (ineg != null) A[ineg][sRow] -= alpha;
+          break;
+        }
         default:
           break;
       }
@@ -412,6 +471,27 @@ export function solveMNA({
       } else {
         voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
       }
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'vcvs') {
+      const iBranch = sol[numNodes + vIdx++] ?? 0;
+      current = -iBranch;
+      voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'vccs') {
+      const vCtrl = (nodeVoltages.get(getNet(c.id, 'cp')) ?? 0) - (nodeVoltages.get(getNet(c.id, 'cn')) ?? 0);
+      current = (Number(p.gm) || 0) * vCtrl;
+      voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'ccvs') {
+      const _iSense = sol[numNodes + vIdx++] ?? 0;
+      const iBranch = sol[numNodes + vIdx++] ?? 0;
+      current = -iBranch;
+      voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'cccs') {
+      const iSense = sol[numNodes + vIdx++] ?? 0;
+      current = (Number(p.alpha) || 0) * iSense;
+      voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
       power = Math.abs(voltage * current);
     } else if (c.type === 'i_dc') {
       current = Number(p.current) || 0;

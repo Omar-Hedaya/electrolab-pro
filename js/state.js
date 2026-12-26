@@ -43,6 +43,7 @@ export const state = {
   transientResult: null, // latest step result
   logicResult: null,    // { netValues: Map, compOutputs: Map }
   scopeSamples: new Map(), // channelId -> [{t, v}]
+  logicSamples: new Map(), // traceName -> [{t, v: 0|1|'X'}]
   scopeChannels: [],    // [{id, label, color, compId, netId}]
 
   // Undo/Redo snapshots
@@ -140,6 +141,7 @@ export function loadCircuitData(data, name = null, resetHistory = true) {
   state.dcResult = null;
   state.logicResult = null;
   state.scopeSamples.clear();
+  state.logicSamples.clear();
   state.simTime = 0;
   state.simError = null;
   if (resetHistory) {

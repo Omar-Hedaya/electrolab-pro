@@ -131,6 +131,9 @@
         </button>
       </div>
 
+      <!-- Long-press Quick Ohm's Law / Node readout -->
+      <div id="quick-ohm-hint" class="quick-ohm-hint hidden ltr" role="status"></div>
+
       <!-- Node voltage/info tooltip when inspecting -->
       <div id="canvas-empty-hint" class="empty-hint hidden">
         <p>اضغط على <strong>المكتبة</strong> لإضافة عناصر أو افتح <strong>أدوات</strong> لتحميل قالب جاهز.</p>
@@ -143,6 +146,7 @@
         <div class="sheet-grabber"></div>
         <div class="sheet-tabs" role="tablist">
           <button class="sheet-tab active" data-sheet-tab="scope" role="tab" aria-selected="true">الراسم</button>
+          <button class="sheet-tab" data-sheet-tab="ac" role="tab" aria-selected="false">AC / بود</button>
           <button class="sheet-tab" data-sheet-tab="equations" role="tab" aria-selected="false">المعادلات</button>
           <button class="sheet-tab" data-sheet-tab="thevenin" role="tab" aria-selected="false">ثيفنن / نورتون</button>
           <button class="sheet-tab" data-sheet-tab="truthtable" role="tab" aria-selected="false">جدول الحقيقة</button>
@@ -176,6 +180,25 @@
             <canvas id="scope-canvas" dir="ltr"></canvas>
           </div>
           <div id="scope-stats" class="scope-stats ltr"></div>
+        </div>
+
+        <!-- AC Phasor & Bode Plot Panel -->
+        <div id="panel-ac" class="sheet-panel">
+          <div class="thev-controls">
+            <label class="field-inline">
+              <span>f (Hz)</span>
+              <input id="ac-freq-input" class="text-input ltr" type="number" value="1000" min="1" step="100" style="width:82px;height:32px" />
+            </label>
+            <label class="field-inline">
+              <span>الخرج</span>
+              <select id="ac-out-node" class="ltr" style="height:32px"></select>
+            </label>
+            <button id="btn-run-ac" class="primary-btn sm" type="button">تحليل AC / بود</button>
+          </div>
+          <div class="scope-canvas-wrap" style="min-height:130px;flex:0 0 135px">
+            <canvas id="bode-canvas" dir="ltr"></canvas>
+          </div>
+          <div id="ac-output" class="analyzer-output ltr"></div>
         </div>
 
         <!-- KCL / KVL Equations Panel -->
@@ -307,6 +330,10 @@
             <button id="btn-export-png-light" class="action-card" type="button">
               <span class="action-title">تصدير PNG للطباعة</span>
               <span class="action-sub">خلفية بيضاء للتقارير</span>
+            </button>
+            <button id="btn-clear-wires" class="action-card danger" type="button">
+              <span class="action-title">مسح جميع الأسلاك</span>
+              <span class="action-sub">لإعادة التوصيل سريعًا</span>
             </button>
             <button id="btn-clear-canvas" class="action-card danger" type="button">
               <span class="action-title">مسح اللوحة</span>

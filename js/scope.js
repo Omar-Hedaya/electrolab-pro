@@ -49,6 +49,7 @@ export class Oscilloscope {
 
   clear() {
     state.scopeSamples.clear();
+    state.logicSamples.clear();
     if (this.frozenSamples) this.frozenSamples.clear();
     this.render();
   }
@@ -97,6 +98,12 @@ export class Oscilloscope {
     ctx.moveTo(w / 2, 0);
     ctx.lineTo(w / 2, h);
     ctx.stroke();
+
+    // Digital Logic Analyzer Timing Diagram mode
+    if (state.activeSimMode === 'logic') {
+      this.renderTimingDiagram(ctx, w, h);
+      return;
+    }
 
     const dataMap = this.hold && this.frozenSamples ? this.frozenSamples : state.scopeSamples;
     const keys = Array.from(dataMap.keys()).sort();
@@ -191,6 +198,81 @@ export class Oscilloscope {
 
     if (this.statsEl) {
       this.statsEl.innerHTML = statsHtml.join('');
+    }
+  }
+
+  renderTimingDiagram(ctx, w, h) {
+    const keys = Array.from(state.logicSamples.keys());
+    if (keys.length === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '12px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Press Simulate to capture Timing Diagram (CLK, Q0–Q3)', w / 2, h / 2);
+      if (this.statsEl) this.statsEl.innerHTML = '';
+      return;
+    }
+
+    const palette = ['#38bdf8', '#10b981', '#facc15', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf', '#e2e8f0'];
+    const maxTracks = Math.min(keys.length, 6);
+    const activeKeys = keys.slice(0, maxTracks);
+    const labelW = 46;
+    const plotW = Math.max(40, w - labelW - 6);
+    const trackH = h / maxTracks;
+
+    let tMin = Infinity, tMax = -Infinity;
+    for (const k of activeKeys) {
+      const arr = state.logicSamples.get(k);
+      if (arr && arr.length > 0) {
+        tMin = Math.min(tMin, arr[0].t);
+        tMax = Math.max(tMax, arr[arr.length - 1].t);
+      }
+    }
+    const span = Math.max(0.5, tMax - tMin);
+
+    activeKeys.forEach((key, idx) => {
+      const arr = state.logicSamples.get(key) || [];
+      const col = palette[idx % palette.length];
+      const yTop = idx * trackH + trackH * 0.22;
+      const yBot = (idx + 1) * trackH - trackH * 0.22;
+
+      // Track separator
+      if (idx > 0) {
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, idx * trackH);
+        ctx.lineTo(w, idx * trackH);
+        ctx.stroke();
+      }
+
+      // Label badge
+      ctx.fillStyle = col;
+      ctx.font = 'bold 10px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(key.slice(0, 7), 6, (yTop + yBot) / 2 + 3);
+
+      // Stepped square-wave path
+      if (arr.length < 2) return;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let prevY = null;
+      arr.forEach((s, i) => {
+        const x = labelW + ((s.t - tMin) / span) * plotW;
+        const y = s.v === 1 ? yTop : s.v === 0 ? yBot : (yTop + yBot) / 2;
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, prevY);
+          ctx.lineTo(x, y);
+        }
+        prevY = y;
+      });
+      ctx.stroke();
+    });
+
+    if (this.statsEl) {
+      this.statsEl.innerHTML = `<div class="stat-chip"><div class="ch-title" style="color:#10b981">Logic Analyzer</div><div class="ch-vals">${activeKeys.join(' · ')} · Window: ${span.toFixed(1)}s</div></div>`;
     }
   }
 }

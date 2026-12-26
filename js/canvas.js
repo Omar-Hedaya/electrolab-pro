@@ -351,8 +351,10 @@ function renderComponents() {
       const rotMod = ((comp.rotation || 0) % 180 + 180) % 180;
       const isVertical = nativelyVertical ? rotMod === 0 : rotMod !== 0;
 
-      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'seven_seg';
+      const isVeryTallIC = comp.type === 'dec_3to8';
+      const isTallIC = comp.type === 'counter_4bit' || comp.type === 'seven_seg' || comp.type === 'shift_reg' || comp.type === 'dec_2to4' || comp.type === 'mux_4to1';
       const isFlipFlop = comp.type === 'ff_d' || comp.type === 'ff_jk' || comp.type === 'ff_t';
+      const isDepSource = comp.type === 'vcvs' || comp.type === 'vccs' || comp.type === 'ccvs' || comp.type === 'cccs';
       const isCircleBody = nativelyVertical || comp.type === 'ammeter' || comp.type === 'wattmeter' || comp.type === 'npn' || comp.type === 'pnp';
 
       const valStr = def.formatVal(comp.params, simInfo);
@@ -366,8 +368,10 @@ function renderComponents() {
         // Place all labels cleanly to the right side of vertical components
         const sideX =
           comp.type === 'voltmeter' ? 32 :
+          isVeryTallIC ? 88 :
           isTallIC ? 50 :
           isFlipFlop ? 42 :
+          isDepSource ? 46 :
           isCircleBody ? 30 :
           comp.type === 'potentiometer' ? 32 :
           22;
@@ -389,8 +393,8 @@ function renderComponents() {
         });
       } else {
         // Horizontal: reference above body, value & power below body
-        const labelY = isTallIC ? -51 : isFlipFlop ? -43 : comp.type === 'opamp' ? -36 : comp.type === 'voltmeter' ? -31 : -28;
-        const valY = isTallIC ? 56 : isFlipFlop ? 48 : comp.type === 'opamp' ? 42 : 36;
+        const labelY = isVeryTallIC ? -89 : isTallIC ? -51 : isFlipFlop ? -43 : isDepSource ? -29 : comp.type === 'opamp' ? -36 : comp.type === 'voltmeter' ? -31 : -28;
+        const valY = isVeryTallIC ? 94 : comp.type === 'mux_4to1' ? 72 : isTallIC ? 56 : isFlipFlop ? 48 : isDepSource ? 31 : comp.type === 'opamp' ? 42 : 36;
 
         const refText = el('text', {
           x: 0,
@@ -537,6 +541,21 @@ function renderCurrentDots() {
 }
 
 // ---------- Pointer / Touch Gesture Engine ----------
+let longPressTimer = null;
+function startLongPressHint(fn) {
+  cancelLongPressHint();
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    try { fn(); } catch { /* ignore */ }
+  }, 450);
+}
+function cancelLongPressHint() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+
 function bindPointerEvents() {
   svgEl.addEventListener('pointerdown', onPointerDown);
   svgEl.addEventListener('pointermove', onPointerMove);
@@ -580,6 +599,17 @@ function onPointerDown(e) {
   const pinCompId = target.getAttribute?.('data-pin-comp');
   const pinId = target.getAttribute?.('data-pin-id');
   if (pinCompId && pinId) {
+    startLongPressHint(() => {
+      const netId = state.netlist.pinToNet.get(pinKey(pinCompId, pinId));
+      const lbl = netId === 0 ? 'GND' : `N${netId}`;
+      const v = state.dcResult?.nodeVoltages?.get(netId);
+      const lv = state.logicResult?.netValues?.get(netId);
+      if (state.activeSimMode === 'logic' && lv != null) {
+        emit('quickHint', `<strong>${lbl}</strong> · Logic = <strong>${lv}</strong>`);
+      } else if (v != null) {
+        emit('quickHint', `<strong>${lbl}</strong> · V = <strong>${formatEng(v, 'V', 3)}</strong>`);
+      }
+    });
     handlePinTap(pinCompId, pinId);
     return;
   }
@@ -600,6 +630,19 @@ function onPointerDown(e) {
     const compId = compGroup.getAttribute('data-comp-id');
     const comp = state.components.find((c) => c.id === compId);
     if (!comp) return;
+
+    startLongPressHint(() => {
+      const r = state.dcResult?.compResults?.get(comp.id);
+      if (comp.type === 'resistor') {
+        const R = Number(comp.params?.resistance) || 1000;
+        const V = r?.voltage ?? 0;
+        const I = r?.current ?? 0;
+        const P = Math.abs(r?.power ?? 0);
+        emit('quickHint', `<strong>${comp.ref}</strong> (Ohm's Law)<br/>V = ${formatEng(V, 'V', 2)} · I = ${formatEng(I, 'A', 2)}<br/>R = ${formatEng(R, 'Ω', 1)} · P = ${formatEng(P, 'W', 2)}`);
+      } else if (r) {
+        emit('quickHint', `<strong>${comp.ref}</strong><br/>V = ${formatEng(r.voltage ?? 0, 'V', 2)} · I = ${formatEng(r.current ?? 0, 'A', 2)}<br/>P = ${formatEng(Math.abs(r.power ?? 0), 'W', 2)}`);
+      }
+    });
 
     if (state.multiSelect) {
       if (state.selectedIds.has(compId)) state.selectedIds.delete(compId);
@@ -727,7 +770,7 @@ function onPointerMove(e) {
     const world = clientToWorld(e.clientX, e.clientY);
     const dx = world.x - dragInfo.startWorld.x;
     const dy = world.y - dragInfo.startWorld.y;
-    if (Math.hypot(dx, dy) > 4) dragInfo.moved = true;
+    if (Math.hypot(dx, dy) > 4) { dragInfo.moved = true; cancelLongPressHint(); }
     for (const [id, orig] of dragInfo.origins.entries()) {
       const c = state.components.find((x) => x.id === id);
       if (c) {
@@ -740,6 +783,7 @@ function onPointerMove(e) {
 }
 
 function onPointerUp(e) {
+  cancelLongPressHint();
   activePointers.delete(e.pointerId);
   if (activePointers.size < 2) pinchState = null;
 

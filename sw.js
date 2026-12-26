@@ -1,4 +1,4 @@
-const CACHE_NAME = 'electrolab-pro-v1.0.4';
+const CACHE_NAME = 'electrolab-pro-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   './js/canvas.js',
   './js/dcSolver.js',
   './js/transientSolver.js',
+  './js/acSolver.js',
   './js/logicEngine.js',
   './js/scope.js',
   './js/analyzers.js',
