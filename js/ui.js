@@ -1,0 +1,646 @@
+// Arabic RTL UI Shell Controller: Dock, Drawers, Inspector, Bottom Sheet, Theme & Toasts
+
+import { state, on, emit, undo, redo, pushHistory, loadCircuitData } from './state.js';
+import { COMPONENT_DEFS, LIBRARY_TABS } from './components.js';
+import {
+  addComponentAtCenter, rotateSelected, duplicateSelected, deleteSelected,
+  cancelWireDraft, resetZoom, renderAll, getSvgElement, fitCircuitToView,
+} from './canvas.js';
+import {
+  generateKCLKVLEquations, calculateTheveninNorton, generateTruthTable, renderNodesTable,
+} from './analyzers.js';
+import { TEMPLATES } from './templates.js';
+import {
+  listProjects, saveProject, openProject, deleteProject,
+  exportCircuitJSON, importCircuitJSON, exportSchematicSVG, exportSchematicPNG,
+} from './storage.js';
+
+let scopeRef = null;
+let simCallbacks = null;
+let activeLibTab = 'passive';
+let sheetLevel = 'collapsed'; // 'collapsed' | 'half' | 'expanded'
+
+export function initUI(scope, callbacks) {
+  scopeRef = scope;
+  simCallbacks = callbacks;
+
+  bindTopbar();
+  bindDock();
+  bindSelectionPill();
+  bindBottomSheet();
+  bindDrawers();
+  bindToolsPanel();
+  bindProjectsPanel();
+  bindStateEvents();
+
+  renderLibraryGrid(activeLibTab);
+  renderTemplatesList();
+  updateHistoryButtons();
+  updateProjectLabel();
+  updateModePill();
+}
+
+export function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = `toast ${type}`;
+  div.textContent = msg;
+  container.appendChild(div);
+  setTimeout(() => div.remove(), 2000);
+}
+
+function openDrawer(id) {
+  closeAllDrawers();
+  document.getElementById('modal-backdrop')?.classList.remove('hidden');
+  document.getElementById(id)?.classList.remove('hidden');
+}
+
+function closeAllDrawers() {
+  document.getElementById('modal-backdrop')?.classList.add('hidden');
+  document.querySelectorAll('.drawer').forEach((d) => d.classList.add('hidden'));
+}
+
+function bindTopbar() {
+  document.getElementById('btn-undo')?.addEventListener('click', () => {
+    if (undo()) { renderAll(); simCallbacks?.onCircuitEdited(); }
+  });
+  document.getElementById('btn-redo')?.addEventListener('click', () => {
+    if (redo()) { renderAll(); simCallbacks?.onCircuitEdited(); }
+  });
+  document.getElementById('btn-theme')?.addEventListener('click', () => {
+    const next = state.theme === 'dark' ? 'light' : 'dark';
+    state.theme = next;
+    document.documentElement.setAttribute('data-theme', next);
+    document.getElementById('icon-sun')?.classList.toggle('hidden', next === 'light');
+    document.getElementById('icon-moon')?.classList.toggle('hidden', next === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#0f172a' : '#ffffff');
+    showToast(next === 'light' ? 'تم تفعيل وضع الطباعة الفاتح' : 'تم تفعيل الوضع الداكن');
+  });
+  document.getElementById('btn-project-menu')?.addEventListener('click', () => {
+    renderProjectsList();
+    openDrawer('drawer-projects');
+  });
+  document.getElementById('btn-zoom-reset')?.addEventListener('click', () => {
+    resetZoom();
+    updateZoomButton();
+  });
+  document.getElementById('btn-toggle-nodes')?.addEventListener('click', (e) => {
+    state.showNodeLabels = !state.showNodeLabels;
+    e.currentTarget.classList.toggle('active', state.showNodeLabels);
+    const cb = document.getElementById('toggle-node-labels');
+    if (cb) cb.checked = state.showNodeLabels;
+    renderAll();
+    showToast(state.showNodeLabels ? 'إظهار أسماء العقد' : 'إخفاء أسماء العقد');
+  });
+  document.getElementById('btn-mode-cycle')?.addEventListener('click', () => {
+    const order = ['auto', 'dc', 'transient', 'logic'];
+    const next = order[(order.indexOf(state.simModeSetting) + 1) % order.length];
+    state.simModeSetting = next;
+    simCallbacks?.onModeChanged();
+    updateModePill();
+  });
+  document.getElementById('btn-sim-step')?.addEventListener('click', () => simCallbacks?.stepOnce());
+  document.getElementById('btn-sim-reset')?.addEventListener('click', () => simCallbacks?.resetSim());
+  document.getElementById('btn-cancel-mode')?.addEventListener('click', () => {
+    cancelWireDraft();
+    setTool('select');
+  });
+}
+
+function setTool(tool) {
+  state.tool = tool;
+  document.querySelectorAll('.dock-btn[data-tool]').forEach((b) => {
+    const t = b.getAttribute('data-tool');
+    if (t === 'select' || t === 'wire') {
+      b.classList.toggle('active', t === tool);
+    }
+  });
+  const banner = document.getElementById('mode-banner');
+  const txt = document.getElementById('mode-banner-text');
+  if (tool === 'wire') {
+    banner?.classList.remove('hidden');
+    if (txt) txt.textContent = 'انقر على طرف مكون لبدء التوصيل ثم الطرف الآخر';
+  } else {
+    banner?.classList.add('hidden');
+    cancelWireDraft();
+  }
+}
+
+function bindDock() {
+  document.querySelectorAll('.dock-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tool = btn.getAttribute('data-tool');
+      if (tool === 'select') setTool('select');
+      else if (tool === 'wire') setTool('wire');
+      else if (tool === 'library') {
+        openDrawer('drawer-library');
+      } else if (tool === 'probes') {
+        activeLibTab = 'instrument';
+        updateLibTabsUI();
+        renderLibraryGrid('instrument');
+        openDrawer('drawer-library');
+      } else if (tool === 'simulate') {
+        simCallbacks?.toggleRun();
+      } else if (tool === 'tools') {
+        openDrawer('drawer-tools');
+      }
+    });
+  });
+}
+
+function bindSelectionPill() {
+  document.getElementById('btn-sel-rotate')?.addEventListener('click', rotateSelected);
+  document.getElementById('btn-sel-duplicate')?.addEventListener('click', duplicateSelected);
+  document.getElementById('btn-sel-delete')?.addEventListener('click', deleteSelected);
+  document.getElementById('btn-sel-props')?.addEventListener('click', () => {
+    const firstId = Array.from(state.selectedIds)[0];
+    if (firstId) openPropsInspector(firstId);
+  });
+}
+
+function bindDrawers() {
+  document.getElementById('modal-backdrop')?.addEventListener('click', closeAllDrawers);
+  document.querySelectorAll('.drawer-close').forEach((btn) => {
+    btn.addEventListener('click', closeAllDrawers);
+  });
+  document.querySelectorAll('.lib-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeLibTab = tab.getAttribute('data-lib-tab');
+      updateLibTabsUI();
+      renderLibraryGrid(activeLibTab);
+    });
+  });
+}
+
+function updateLibTabsUI() {
+  document.querySelectorAll('.lib-tab').forEach((t) => {
+    t.classList.toggle('active', t.getAttribute('data-lib-tab') === activeLibTab);
+  });
+}
+
+function renderLibraryGrid(category) {
+  const grid = document.getElementById('library-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const items = Object.values(COMPONENT_DEFS).filter((d) => d.category === category);
+  for (const def of items) {
+    const card = document.createElement('button');
+    card.className = 'lib-card';
+    card.type = 'button';
+    card.innerHTML = `
+      <svg viewBox="-50 -45 100 90" xmlns="http://www.w3.org/2000/svg">${def.svg(def.defaults)}</svg>
+      <span class="lib-en ltr">${def.nameEn}</span>
+      <span class="lib-ar">${def.nameAr}</span>
+    `;
+    card.addEventListener('click', () => {
+      addComponentAtCenter(def.type);
+      closeAllDrawers();
+      setTool('select');
+      showToast(`تمت إضافة ${def.nameEn}`);
+    });
+    grid.appendChild(card);
+  }
+}
+
+export function openPropsInspector(compId) {
+  const comp = state.components.find((c) => c.id === compId);
+  if (!comp) return;
+  const def = COMPONENT_DEFS[comp.type];
+  if (!def) return;
+
+  const title = document.getElementById('props-title');
+  const body = document.getElementById('props-body');
+  if (title) title.textContent = `خصائص ${comp.ref} — ${def.nameAr}`;
+  if (!body) return;
+
+  body.innerHTML = '';
+
+  if (def.partNumber) {
+    const partSub = document.createElement('div');
+    partSub.className = 'ltr';
+    partSub.style.cssText = 'font-family:var(--font-mono);font-size:11.5px;color:var(--accent);margin:-4px 0 12px;opacity:0.9;';
+    partSub.textContent = `IC / Part: ${def.partNumber}`;
+    body.appendChild(partSub);
+  }
+
+  // Reference label editor
+  const refRow = document.createElement('div');
+  refRow.className = 'prop-row';
+  refRow.innerHTML = `<label><span>Reference</span></label><input class="text-input ltr" type="text" value="${comp.ref}" />`;
+  refRow.querySelector('input').addEventListener('input', (e) => {
+    comp.ref = e.target.value.trim() || comp.ref;
+    renderAll();
+  });
+  body.appendChild(refRow);
+
+  // Component parameter controls
+  for (const prop of def.props) {
+    const row = document.createElement('div');
+    row.className = 'prop-row';
+    const curVal = comp.params[prop.key];
+
+    if (prop.type === 'range') {
+      row.innerHTML = `
+        <label><span>${prop.label}</span><span class="ltr" id="lbl-${prop.key}">${curVal}</span></label>
+        <input type="range" min="${prop.min}" max="${prop.max}" step="${prop.step || 1}" value="${curVal}" />
+      `;
+      const input = row.querySelector('input');
+      const valSpan = row.querySelector(`#lbl-${prop.key}`);
+      input.addEventListener('input', () => {
+        comp.params[prop.key] = Number(input.value);
+        if (valSpan) valSpan.textContent = input.value;
+        pushHistory();
+        renderAll();
+        simCallbacks?.onCircuitEdited();
+      });
+    } else if (prop.type === 'checkbox') {
+      row.innerHTML = `
+        <label style="align-items:center"><span>${prop.label}</span><input type="checkbox" ${curVal ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--accent)"/></label>
+      `;
+      row.querySelector('input').addEventListener('change', (e) => {
+        comp.params[prop.key] = comp.type === 'logic_in' ? (e.target.checked ? 1 : 0) : e.target.checked;
+        pushHistory();
+        renderAll();
+        simCallbacks?.onCircuitEdited();
+      });
+    } else if (prop.type === 'select') {
+      const opts = prop.options.map((o) => `<option value="${o}" ${String(o) === String(curVal) ? 'selected' : ''}>${o}</option>`).join('');
+      row.innerHTML = `<label><span>${prop.label}</span></label><select class="ltr">${opts}</select>`;
+      row.querySelector('select').addEventListener('change', (e) => {
+        const v = e.target.value;
+        comp.params[prop.key] = prop.key === 'channel' ? Number(v) : v;
+        pushHistory();
+        renderAll();
+        simCallbacks?.onCircuitEdited();
+      });
+    } else {
+      row.innerHTML = `<label><span>${prop.label}</span></label><input class="text-input ltr" type="number" step="${prop.step || 'any'}" value="${curVal}" />`;
+      row.querySelector('input').addEventListener('change', (e) => {
+        let v = parseFloat(e.target.value);
+        if (!Number.isFinite(v)) return;
+        if (prop.min != null) v = Math.max(prop.min, v);
+        if (prop.max != null) v = Math.min(prop.max, v);
+        comp.params[prop.key] = v;
+        pushHistory();
+        renderAll();
+        simCallbacks?.onCircuitEdited();
+      });
+    }
+    body.appendChild(row);
+  }
+
+  // Quick actions inside inspector
+  const actRow = document.createElement('div');
+  actRow.className = 'prop-actions';
+  actRow.innerHTML = `
+    <button class="primary-btn sm" type="button" id="insp-rot">تدوير 90°</button>
+    <button class="mini-btn" type="button" id="insp-dup">تكرار</button>
+    <button class="mini-btn" type="button" id="insp-del" style="color:var(--danger)">حذف</button>
+  `;
+  actRow.querySelector('#insp-rot').addEventListener('click', rotateSelected);
+  actRow.querySelector('#insp-dup').addEventListener('click', () => { duplicateSelected(); closeAllDrawers(); });
+  actRow.querySelector('#insp-del').addEventListener('click', () => { deleteSelected(); closeAllDrawers(); });
+  body.appendChild(actRow);
+
+  openDrawer('drawer-props');
+}
+
+function setSheetLevel(level) {
+  sheetLevel = level;
+  const sheet = document.getElementById('bottom-sheet');
+  if (!sheet) return;
+  sheet.classList.remove('sheet-collapsed', 'sheet-half', 'sheet-expanded');
+  sheet.classList.add(`sheet-${level}`);
+  setTimeout(() => {
+    scopeRef?.render();
+  }, 260);
+}
+
+function bindBottomSheet() {
+  document.getElementById('btn-sheet-toggle')?.addEventListener('click', () => {
+    if (sheetLevel === 'collapsed') setSheetLevel('half');
+    else if (sheetLevel === 'half') setSheetLevel('expanded');
+    else setSheetLevel('collapsed');
+  });
+
+  document.querySelectorAll('.sheet-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-sheet-tab');
+      document.querySelectorAll('.sheet-tab').forEach((t) => {
+        const isActive = t === tab;
+        t.classList.toggle('active', isActive);
+        t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      document.querySelectorAll('.sheet-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+      if (sheetLevel === 'collapsed') setSheetLevel('half');
+      if (target === 'thevenin') populateTheveninNodeSelects();
+      if (target === 'nodes') refreshNodesTab();
+      if (target === 'scope') setTimeout(() => scopeRef?.render(), 50);
+    });
+  });
+
+  // Scope controls
+  document.getElementById('scope-t-minus')?.addEventListener('click', () => {
+    const lbl = scopeRef?.zoomTime(-1);
+    if (lbl) document.getElementById('scope-t-val').textContent = lbl;
+  });
+  document.getElementById('scope-t-plus')?.addEventListener('click', () => {
+    const lbl = scopeRef?.zoomTime(1);
+    if (lbl) document.getElementById('scope-t-val').textContent = lbl;
+  });
+  document.getElementById('scope-v-minus')?.addEventListener('click', () => {
+    const lbl = scopeRef?.zoomVolts(-1);
+    if (lbl) document.getElementById('scope-v-val').textContent = lbl;
+  });
+  document.getElementById('scope-v-plus')?.addEventListener('click', () => {
+    const lbl = scopeRef?.zoomVolts(1);
+    if (lbl) document.getElementById('scope-v-val').textContent = lbl;
+  });
+  document.getElementById('scope-hold')?.addEventListener('click', (e) => {
+    const held = scopeRef?.toggleHold();
+    e.currentTarget.classList.toggle('active', held);
+    e.currentTarget.textContent = held ? 'مستمر' : 'تجميد';
+  });
+  document.getElementById('scope-clear')?.addEventListener('click', () => scopeRef?.clear());
+
+  // Analyzer buttons
+  document.getElementById('btn-gen-equations')?.addEventListener('click', () => {
+    const out = document.getElementById('equations-output');
+    if (out) out.innerHTML = generateKCLKVLEquations(state.components, state.netlist);
+  });
+  document.getElementById('btn-calc-thevenin')?.addEventListener('click', () => {
+    const a = Number(document.getElementById('thev-node-a')?.value ?? 1);
+    const b = Number(document.getElementById('thev-node-b')?.value ?? 0);
+    const out = document.getElementById('thevenin-output');
+    if (out) out.innerHTML = calculateTheveninNorton(state.components, state.netlist, a, b);
+  });
+  document.getElementById('btn-gen-tt')?.addEventListener('click', () => {
+    const out = document.getElementById('truthtable-output');
+    if (out) out.innerHTML = generateTruthTable(state.components, state.netlist);
+  });
+}
+
+function populateTheveninNodeSelects() {
+  const selA = document.getElementById('thev-node-a');
+  const selB = document.getElementById('thev-node-b');
+  if (!selA || !selB) return;
+  const nets = state.netlist?.nets || [];
+  const opts = nets.map((n) => `<option value="${n.id}">${n.label}</option>`).join('');
+  selA.innerHTML = opts;
+  selB.innerHTML = opts;
+  if (nets.length >= 2) {
+    selA.value = String(nets[1].id);
+    selB.value = String(nets[0].id);
+  }
+}
+
+export function refreshNodesTab() {
+  const out = document.getElementById('nodes-output');
+  if (!out) return;
+  out.innerHTML = renderNodesTable(state.netlist, state.dcResult, state.logicResult, state.activeSimMode);
+}
+
+function clearAnalyzerOutputs() {
+  for (const id of ['equations-output', 'thevenin-output', 'truthtable-output']) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  }
+}
+
+function renderTemplatesList() {
+  const container = document.getElementById('templates-list');
+  if (!container) return;
+  container.innerHTML = '';
+  for (const tpl of TEMPLATES) {
+    const btn = document.createElement('button');
+    btn.className = 'template-card';
+    btn.type = 'button';
+    btn.innerHTML = `<span class="template-title">${tpl.titleAr}</span><span class="template-sub ltr">${tpl.subEn}</span>`;
+    btn.addEventListener('click', () => {
+      state.projectId = null;
+      loadCircuitData(tpl.data, tpl.subEn, true);
+      clearAnalyzerOutputs();
+      closeAllDrawers();
+      fitCircuitToView();
+      simCallbacks?.resetSim();
+      showToast(`تم تحميل قالب: ${tpl.titleAr}`, 'success');
+    });
+    container.appendChild(btn);
+  }
+}
+
+function bindToolsPanel() {
+  document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    exportCircuitJSON();
+    showToast('تم تصدير ملف JSON', 'success');
+  });
+  document.getElementById('btn-import-json')?.addEventListener('click', () => {
+    document.getElementById('file-import-json')?.click();
+  });
+  document.getElementById('file-import-json')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const name = await importCircuitJSON(file);
+      fitCircuitToView();
+      closeAllDrawers();
+      showToast(`تم استيراد: ${name}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'خطأ في الاستيراد', 'error');
+    }
+    e.target.value = '';
+  });
+  document.getElementById('btn-export-svg')?.addEventListener('click', () => {
+    exportSchematicSVG(getSvgElement(), state.theme === 'light');
+    showToast('تم تصدير SVG', 'success');
+  });
+  document.getElementById('btn-export-png-dark')?.addEventListener('click', async () => {
+    await exportSchematicPNG(getSvgElement(), false);
+    showToast('تم تصدير PNG الداكن', 'success');
+  });
+  document.getElementById('btn-export-png-light')?.addEventListener('click', async () => {
+    await exportSchematicPNG(getSvgElement(), true);
+    showToast('تم تصدير PNG للطباعة', 'success');
+  });
+  document.getElementById('btn-clear-canvas')?.addEventListener('click', () => {
+    loadCircuitData({ components: [], wires: [], nextIdCounter: 1 }, 'Untitled', true);
+    closeAllDrawers();
+    showToast('تم مسح اللوحة');
+  });
+
+  // Settings toggles
+  document.getElementById('select-integration')?.addEventListener('change', (e) => {
+    state.integrationMethod = e.target.value;
+    showToast(`طريقة التكامل: ${e.target.value}`);
+  });
+  document.getElementById('toggle-node-labels')?.addEventListener('change', (e) => {
+    state.showNodeLabels = e.target.checked;
+    document.getElementById('btn-toggle-nodes')?.classList.toggle('active', state.showNodeLabels);
+    renderAll();
+  });
+  document.getElementById('toggle-current-dots')?.addEventListener('change', (e) => {
+    state.showCurrentDots = e.target.checked;
+    renderAll();
+  });
+  document.getElementById('toggle-snap')?.addEventListener('change', (e) => {
+    state.snapToGrid = e.target.checked;
+  });
+  document.getElementById('toggle-multiselect')?.addEventListener('change', (e) => {
+    state.multiSelect = e.target.checked;
+    showToast(e.target.checked ? 'تم تفعيل التحديد المتعدد' : 'تم إيقاف التحديد المتعدد');
+  });
+}
+
+function bindProjectsPanel() {
+  document.getElementById('btn-save-new-project')?.addEventListener('click', () => {
+    const inp = document.getElementById('input-project-name');
+    const name = inp?.value.trim() || state.projectName || 'Circuit';
+    saveProject(name, true);
+    if (inp) inp.value = '';
+    updateProjectLabel();
+    renderProjectsList();
+    showToast(`تم حفظ المشروع: ${name}`, 'success');
+  });
+}
+
+function renderProjectsList() {
+  const listEl = document.getElementById('projects-list');
+  if (!listEl) return;
+  const projects = listProjects();
+  if (projects.length === 0) {
+    listEl.innerHTML = `<p style="color:var(--text-muted);text-align:center;font-size:12px">لا توجد مشاريع محفوظة بعد.</p>`;
+    return;
+  }
+  listEl.innerHTML = '';
+  for (const p of projects) {
+    const item = document.createElement('div');
+    item.className = `project-item${p.id === state.projectId ? ' active' : ''}`;
+    const dt = new Date(p.updatedAt || Date.now()).toLocaleDateString('ar-EG');
+    item.innerHTML = `
+      <div class="project-meta">
+        <div class="p-name ltr">${p.name}</div>
+        <div class="p-date">${p.components?.length || 0} عنصر · ${dt}</div>
+      </div>
+      <button class="mini-btn" data-act="rename" type="button">تسمية</button>
+      <button class="mini-btn" data-act="del" type="button" style="color:var(--danger)">حذف</button>
+    `;
+    item.querySelector('.project-meta').addEventListener('click', () => {
+      openProject(p.id);
+      fitCircuitToView();
+      closeAllDrawers();
+      showToast(`تم فتح: ${p.name}`, 'success');
+    });
+    item.querySelector('[data-act="rename"]').addEventListener('click', () => {
+      const next = prompt('اسم المشروع الجديد:', p.name);
+      if (next && next.trim()) {
+        state.projectId = p.id;
+        saveProject(next.trim(), false);
+        updateProjectLabel();
+        renderProjectsList();
+      }
+    });
+    item.querySelector('[data-act="del"]').addEventListener('click', () => {
+      deleteProject(p.id);
+      renderProjectsList();
+      showToast('تم حذف المشروع');
+    });
+    listEl.appendChild(item);
+  }
+}
+
+function bindStateEvents() {
+  on('historyChanged', updateHistoryButtons);
+  on('projectChanged', updateProjectLabel);
+  on('viewChanged', updateZoomButton);
+  on('selectionChanged', updateSelectionPill);
+  on('openProps', (compId) => openPropsInspector(compId));
+  on('wireDraft', ({ active }) => {
+    const txt = document.getElementById('mode-banner-text');
+    const banner = document.getElementById('mode-banner');
+    if (active) {
+      banner?.classList.remove('hidden');
+      if (txt) txt.textContent = 'اختر طرف التوصيل الثاني لإتمام السلك';
+    } else if (state.tool !== 'wire') {
+      banner?.classList.add('hidden');
+    }
+  });
+}
+
+function updateHistoryButtons() {
+  const undoBtn = document.getElementById('btn-undo');
+  const redoBtn = document.getElementById('btn-redo');
+  if (undoBtn) undoBtn.disabled = state.historyIndex <= 0;
+  if (redoBtn) redoBtn.disabled = state.historyIndex >= state.history.length - 1;
+}
+
+function updateProjectLabel() {
+  const el = document.getElementById('project-name');
+  if (el) el.textContent = state.projectName || 'Untitled';
+}
+
+function updateZoomButton() {
+  const el = document.getElementById('btn-zoom-reset');
+  if (el) el.textContent = `${Math.round(state.view.zoom * 100)}%`;
+}
+
+export function updateModePill() {
+  const el = document.getElementById('btn-mode-cycle');
+  if (!el) return;
+  const m = state.activeSimMode.toUpperCase();
+  el.textContent = state.simModeSetting === 'auto' ? `AUTO: ${m}` : m;
+}
+
+export function updateSimStatusUI() {
+  const badge = document.getElementById('sim-badge');
+  const txt = document.getElementById('sim-status-text');
+  const playIcon = document.getElementById('icon-play');
+  const pauseIcon = document.getElementById('icon-pause');
+  const playLbl = document.getElementById('label-sim-toggle');
+  const playBtn = document.getElementById('btn-sim-toggle');
+
+  if (badge) {
+    badge.classList.toggle('running', state.simRunning && !state.simError);
+    badge.classList.toggle('error', Boolean(state.simError));
+  }
+  if (txt) {
+    txt.textContent = state.simError ? 'خطأ' : (state.simRunning ? 'يعمل' : 'متوقف');
+  }
+  if (playIcon && pauseIcon) {
+    playIcon.classList.toggle('hidden', state.simRunning);
+    pauseIcon.classList.toggle('hidden', !state.simRunning);
+  }
+  if (playLbl) playLbl.textContent = state.simRunning ? 'إيقاف' : 'محاكاة';
+  if (playBtn) playBtn.classList.toggle('running', state.simRunning);
+}
+
+function updateSelectionPill() {
+  const pill = document.getElementById('selection-pill');
+  const lbl = document.getElementById('sel-label');
+  const propsBtn = document.getElementById('btn-sel-props');
+  const rotBtn = document.getElementById('btn-sel-rotate');
+  const dupBtn = document.getElementById('btn-sel-duplicate');
+
+  if (state.selectedIds.size > 0) {
+    pill?.classList.remove('hidden');
+    if (lbl) {
+      if (state.selectedIds.size === 1) {
+        const c = state.components.find((x) => state.selectedIds.has(x.id));
+        lbl.textContent = c?.ref || '1';
+      } else {
+        lbl.textContent = `${state.selectedIds.size} items`;
+      }
+    }
+    propsBtn?.classList.toggle('hidden', state.selectedIds.size !== 1);
+    rotBtn?.classList.remove('hidden');
+    dupBtn?.classList.remove('hidden');
+  } else if (state.selectedWireId) {
+    pill?.classList.remove('hidden');
+    if (lbl) lbl.textContent = 'Wire';
+    propsBtn?.classList.add('hidden');
+    rotBtn?.classList.add('hidden');
+    dupBtn?.classList.add('hidden');
+  } else {
+    pill?.classList.add('hidden');
+  }
+}

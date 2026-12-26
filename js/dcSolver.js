@@ -1,0 +1,445 @@
+// Modified Nodal Analysis (MNA) DC Solver
+// Supports Gaussian Elimination with partial pivoting + Newton-Raphson for nonlinear devices
+
+import { pinKey } from './state.js';
+
+const VT = 0.02585; // thermal voltage at ~300K
+const IS_DEFAULT = 1e-12;
+const GMIN = 1e-10; // small leak conductance to prevent singular floating nodes
+
+// Solve A x = b via Gaussian Elimination with partial pivoting
+export function solveLinearSystem(A, b) {
+  const n = b.length;
+  if (n === 0) return [];
+  // Clone augmented matrix
+  const M = A.map((row, i) => {
+    const copy = row.slice();
+    copy.push(b[i]);
+    return copy;
+  });
+
+  for (let col = 0; col < n; col++) {
+    // Partial pivoting
+    let pivotRow = col;
+    let maxAbs = Math.abs(M[col][col]);
+    for (let r = col + 1; r < n; r++) {
+      const val = Math.abs(M[r][col]);
+      if (val > maxAbs) {
+        maxAbs = val;
+        pivotRow = r;
+      }
+    }
+    if (maxAbs < 1e-15) {
+      throw new Error('مصفوفة غير قابلة للحل (عقدة عائمة أو حلقة مصادر جهد)');
+    }
+    if (pivotRow !== col) {
+      const tmp = M[col];
+      M[col] = M[pivotRow];
+      M[pivotRow] = tmp;
+    }
+
+    const diag = M[col][col];
+    for (let r = col + 1; r < n; r++) {
+      const factor = M[r][col] / diag;
+      if (factor === 0) continue;
+      for (let c = col; c <= n; c++) {
+        M[r][c] -= factor * M[col][c];
+      }
+    }
+  }
+
+  // Back substitution
+  const x = new Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let sum = M[r][n];
+    for (let c = r + 1; c < n; c++) {
+      sum -= M[r][c] * x[c];
+    }
+    x[r] = sum / M[r][r];
+  }
+  return x;
+}
+
+// Compute safe diode companion model (Shockley + reverse breakdown optional)
+export function diodeCompanion(vd, vf = 0.7, vz = null) {
+  // Choose saturation current so I(vf) ≈ 10mA
+  const n = 1.6;
+  const nVt = n * VT;
+  const is = 0.01 / Math.exp(Math.min(40, vf / nVt));
+
+  let vClamped = Math.max(-50, Math.min(vf + 0.35, vd));
+  const expArg = Math.min(40, vClamped / nVt);
+  let id = is * (Math.exp(expArg) - 1);
+  let gd = Math.max(GMIN, (is / nVt) * Math.exp(expArg));
+
+  // Zener reverse breakdown region
+  if (vz != null && vd < -vz + 0.4) {
+    const vRev = -(vd + vz);
+    const revArg = Math.min(35, vRev / nVt);
+    const iRev = 0.01 * Math.exp(revArg - (0.0 / nVt)) * 0.02;
+    id -= iRev;
+    gd += Math.max(GMIN, iRev / nVt);
+  }
+
+  const ieq = id - gd * vd;
+  return { id, gd, ieq };
+}
+
+export function solveMNA({
+  components,
+  netlist,
+  prevNodeVoltages = null,
+  extraStamps = null,   // optional callback(stampG, stampI, stampV, vPrev, getNet)
+  time = null,          // null => DC mode, number => transient time (s)
+  maxIter = 30,
+  tol = 1e-5,
+}) {
+  const { pinToNet, nets } = netlist;
+  if (!components || components.length === 0) {
+    return { nodeVoltages: new Map([[0, 0]]), compResults: new Map(), error: null };
+  }
+
+  // Choose reference node 0 (GND if present, else first net)
+  const nonGroundNets = nets.filter((n) => n.id !== 0);
+  if (nonGroundNets.length === 0) {
+    return { nodeVoltages: new Map([[0, 0]]), compResults: new Map(), error: null };
+  }
+
+  const netToIdx = new Map();
+  nonGroundNets.forEach((n, idx) => netToIdx.set(n.id, idx));
+  const numNodes = nonGroundNets.length;
+
+  // Identify voltage-like branches (need extra MNA current rows)
+  const vBranches = [];
+  for (const c of components) {
+    if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp') {
+      vBranches.push(c);
+    }
+  }
+  const numV = vBranches.length;
+  const size = numNodes + numV;
+
+  // Initial voltage guess
+  let vGuess = new Map([[0, 0]]);
+  for (const n of nonGroundNets) {
+    vGuess.set(n.id, prevNodeVoltages?.get(n.id) ?? 0);
+  }
+
+  const getNet = (compId, pinId) => pinToNet.get(pinKey(compId, pinId)) ?? 0;
+
+  let sol = new Array(size).fill(0);
+  let lastG = null;
+  let lastB = null;
+  let converged = false;
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    const A = Array.from({ length: size }, () => new Array(size).fill(0));
+    const z = new Array(size).fill(0);
+
+    // GMIN stabilization on every non-ground node
+    for (let i = 0; i < numNodes; i++) {
+      A[i][i] += GMIN;
+    }
+
+    const stampG = (n1, n2, g) => {
+      const i = netToIdx.get(n1);
+      const j = netToIdx.get(n2);
+      if (i != null) A[i][i] += g;
+      if (j != null) A[j][j] += g;
+      if (i != null && j != null) {
+        A[i][j] -= g;
+        A[j][i] -= g;
+      }
+    };
+
+    const stampI = (nFrom, nTo, curr) => {
+      // Current leaves nFrom, enters nTo
+      const i = netToIdx.get(nFrom);
+      const j = netToIdx.get(nTo);
+      if (i != null) z[i] -= curr;
+      if (j != null) z[j] += curr;
+    };
+
+    const stampV = (branchIdx, nPos, nNeg, val) => {
+      const row = numNodes + branchIdx;
+      const i = netToIdx.get(nPos);
+      const j = netToIdx.get(nNeg);
+      if (i != null) {
+        A[i][row] += 1;
+        A[row][i] += 1;
+      }
+      if (j != null) {
+        A[j][row] -= 1;
+        A[row][j] -= 1;
+      }
+      z[row] = val;
+    };
+
+    let vIdx = 0;
+
+    for (const c of components) {
+      const p = c.params || {};
+      switch (c.type) {
+        case 'resistor': {
+          const R = Math.max(0.01, Number(p.resistance) || 1000);
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'potentiometer': {
+          const Rtot = Math.max(1, Number(p.resistance) || 10000);
+          const pos = Math.max(0.01, Math.min(0.99, (Number(p.position) || 50) / 100));
+          stampG(getNet(c.id, '1'), getNet(c.id, 'w'), 1 / (Rtot * pos));
+          stampG(getNet(c.id, 'w'), getNet(c.id, '2'), 1 / (Rtot * (1 - pos)));
+          break;
+        }
+        case 'switch': {
+          const R = p.closed ? 0.01 : 1e9;
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / R);
+          break;
+        }
+        case 'inductor': {
+          if (time === null) {
+            // In DC steady state, inductor is nearly a short
+            stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / 0.01);
+          }
+          break;
+        }
+        case 'capacitor': {
+          if (time === null) {
+            // In DC steady state, capacitor is an open circuit (tiny leak)
+            stampG(getNet(c.id, '1'), getNet(c.id, '2'), GMIN);
+          }
+          break;
+        }
+        case 'i_dc': {
+          stampI(getNet(c.id, '-'), getNet(c.id, '+'), Number(p.current) || 0);
+          break;
+        }
+        case 'v_dc': {
+          stampV(vIdx++, getNet(c.id, '+'), getNet(c.id, '-'), Number(p.voltage) || 0);
+          break;
+        }
+        case 'v_ac': {
+          let val = Number(p.offset) || 0;
+          if (time !== null) {
+            const amp = Number(p.amplitude) || 0;
+            const freq = Number(p.frequency) || 60;
+            const ph = ((Number(p.phase) || 0) * Math.PI) / 180;
+            val += amp * Math.sin(2 * Math.PI * freq * time + ph);
+          }
+          stampV(vIdx++, getNet(c.id, '+'), getNet(c.id, '-'), val);
+          break;
+        }
+        case 'v_pulse': {
+          const vh = Number(p.vHigh) || 5;
+          const vl = Number(p.vLow) || 0;
+          let val = vl;
+          if (time !== null) {
+            const freq = Math.max(0.1, Number(p.frequency) || 100);
+            const duty = Math.max(0.05, Math.min(0.95, (Number(p.duty) || 50) / 100));
+            const phase = (time * freq) % 1;
+            val = phase < duty ? vh : vl;
+          } else {
+            val = vh;
+          }
+          stampV(vIdx++, getNet(c.id, '+'), getNet(c.id, '-'), val);
+          break;
+        }
+        case 'ammeter': {
+          stampV(vIdx++, getNet(c.id, '+'), getNet(c.id, '-'), 0);
+          break;
+        }
+        case 'wattmeter': {
+          // Low-resistance current sensing path between pin 1 & 2
+          stampG(getNet(c.id, '1'), getNet(c.id, '2'), 1 / 0.01);
+          break;
+        }
+        case 'voltmeter':
+        case 'scope_probe':
+        case 'gnd':
+          // Ideal high-impedance / reference
+          break;
+        case 'diode':
+        case 'led': {
+          const na = getNet(c.id, 'a');
+          const nk = getNet(c.id, 'k');
+          const vd = (vGuess.get(na) ?? 0) - (vGuess.get(nk) ?? 0);
+          const vf = Number(p.vf) || (c.type === 'led' ? 1.9 : 0.7);
+          const { gd, ieq } = diodeCompanion(vd, vf, null);
+          stampG(na, nk, gd);
+          stampI(na, nk, ieq);
+          break;
+        }
+        case 'zener': {
+          const na = getNet(c.id, 'a');
+          const nk = getNet(c.id, 'k');
+          const vd = (vGuess.get(na) ?? 0) - (vGuess.get(nk) ?? 0);
+          const { gd, ieq } = diodeCompanion(vd, Number(p.vf) || 0.7, Number(p.vz) || 5.1);
+          stampG(na, nk, gd);
+          stampI(na, nk, ieq);
+          break;
+        }
+        case 'npn': {
+          const nb = getNet(c.id, 'b');
+          const nc = getNet(c.id, 'c');
+          const ne = getNet(c.id, 'e');
+          const beta = Math.max(10, Number(p.beta) || 100);
+          const vbe = (vGuess.get(nb) ?? 0) - (vGuess.get(ne) ?? 0);
+          const vce = (vGuess.get(nc) ?? 0) - (vGuess.get(ne) ?? 0);
+          // B-E diode junction
+          const be = diodeCompanion(vbe, 0.7, null);
+          stampG(nb, ne, be.gd);
+          stampI(nb, ne, be.ieq);
+          // Soft-clamped collector current proportional to Ib
+          const satFactor = vce > 0.2 ? 1 : Math.max(0, vce / 0.2);
+          const ic = Math.max(0, beta * be.id * satFactor);
+          stampI(nc, ne, ic);
+          stampG(nc, ne, 1e-6); // ro
+          break;
+        }
+        case 'pnp': {
+          const nb = getNet(c.id, 'b');
+          const nc = getNet(c.id, 'c');
+          const ne = getNet(c.id, 'e');
+          const beta = Math.max(10, Number(p.beta) || 100);
+          const veb = (vGuess.get(ne) ?? 0) - (vGuess.get(nb) ?? 0);
+          const vec = (vGuess.get(ne) ?? 0) - (vGuess.get(nc) ?? 0);
+          const eb = diodeCompanion(veb, 0.7, null);
+          stampG(ne, nb, eb.gd);
+          stampI(ne, nb, eb.ieq);
+          const satFactor = vec > 0.2 ? 1 : Math.max(0, vec / 0.2);
+          const ic = Math.max(0, beta * eb.id * satFactor);
+          stampI(ne, nc, ic);
+          stampG(ne, nc, 1e-6);
+          break;
+        }
+        case 'opamp': {
+          // Finite high-gain clamped behavioral voltage source
+          const np = getNet(c.id, '+');
+          const nn = getNet(c.id, '-');
+          const nout = getNet(c.id, 'out');
+          const gain = Number(p.gain) || 10000;
+          const vSat = Number(p.vSat) || 12;
+          const vdiff = (vGuess.get(np) ?? 0) - (vGuess.get(nn) ?? 0);
+          const vOutTarget = Math.max(-vSat, Math.min(vSat, gain * vdiff));
+          stampV(vIdx++, nout, 0, vOutTarget);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    if (extraStamps) {
+      extraStamps(stampG, stampI, stampV, vGuess, getNet);
+    }
+
+    try {
+      sol = solveLinearSystem(A, z);
+    } catch (err) {
+      return {
+        nodeVoltages: vGuess,
+        compResults: new Map(),
+        error: err.message,
+      };
+    }
+
+    // Damped update for smooth NR convergence
+    let maxDiff = 0;
+    const damp = iter > 6 ? 0.6 : 0.85;
+    for (let i = 0; i < numNodes; i++) {
+      const nid = nonGroundNets[i].id;
+      const oldV = vGuess.get(nid) ?? 0;
+      const nextV = oldV + damp * (sol[i] - oldV);
+      maxDiff = Math.max(maxDiff, Math.abs(sol[i] - oldV));
+      vGuess.set(nid, nextV);
+    }
+
+    lastG = A;
+    lastB = z;
+    if (maxDiff < tol) {
+      converged = true;
+      break;
+    }
+  }
+
+  // Extract final exact node voltages
+  const nodeVoltages = new Map([[0, 0]]);
+  for (let i = 0; i < numNodes; i++) {
+    nodeVoltages.set(nonGroundNets[i].id, sol[i]);
+  }
+
+  // Post-process per-component current & power
+  const compResults = new Map();
+  let vIdx = 0;
+  for (const c of components) {
+    const p = c.params || {};
+    let current = 0;
+    let voltage = 0;
+    let power = 0;
+
+    if (c.type === 'resistor') {
+      const R = Math.max(0.01, Number(p.resistance) || 1000);
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / R;
+      power = voltage * current;
+    } else if (c.type === 'potentiometer') {
+      const v1 = nodeVoltages.get(getNet(c.id, '1')) ?? 0;
+      const v2 = nodeVoltages.get(getNet(c.id, '2')) ?? 0;
+      const vw = nodeVoltages.get(getNet(c.id, 'w')) ?? 0;
+      const Rtot = Math.max(1, Number(p.resistance) || 10000);
+      const pos = Math.max(0.01, Math.min(0.99, (Number(p.position) || 50) / 100));
+      const i1 = (v1 - vw) / (Rtot * pos);
+      const i2 = (vw - v2) / (Rtot * (1 - pos));
+      current = i1;
+      voltage = v1 - v2;
+      power = Math.abs((v1 - vw) * i1) + Math.abs((vw - v2) * i2);
+    } else if (c.type === 'switch') {
+      voltage = (nodeVoltages.get(getNet(c.id, '1')) ?? 0) - (nodeVoltages.get(getNet(c.id, '2')) ?? 0);
+      current = voltage / (p.closed ? 0.01 : 1e9);
+      power = voltage * current;
+    } else if (c.type === 'diode' || c.type === 'led' || c.type === 'zener') {
+      voltage = (nodeVoltages.get(getNet(c.id, 'a')) ?? 0) - (nodeVoltages.get(getNet(c.id, 'k')) ?? 0);
+      const vf = Number(p.vf) || (c.type === 'led' ? 1.9 : 0.7);
+      const d = diodeCompanion(voltage, vf, c.type === 'zener' ? (Number(p.vz) || 5.1) : null);
+      current = d.id;
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'v_dc' || c.type === 'v_ac' || c.type === 'v_pulse' || c.type === 'ammeter' || c.type === 'opamp') {
+      const iBranch = sol[numNodes + vIdx++] ?? 0;
+      current = -iBranch; // positive leaves + terminal
+      if (c.type === 'opamp') {
+        voltage = nodeVoltages.get(getNet(c.id, 'out')) ?? 0;
+      } else {
+        voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
+      }
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'i_dc') {
+      current = Number(p.current) || 0;
+      voltage = (nodeVoltages.get(getNet(c.id, '+')) ?? 0) - (nodeVoltages.get(getNet(c.id, '-')) ?? 0);
+      power = Math.abs(voltage * current);
+    } else if (c.type === 'wattmeter') {
+      const v1 = nodeVoltages.get(getNet(c.id, '1')) ?? 0;
+      const v2 = nodeVoltages.get(getNet(c.id, '2')) ?? 0;
+      const vv = nodeVoltages.get(getNet(c.id, 'v')) ?? 0;
+      current = (v1 - v2) / 0.01;
+      voltage = v1 - vv;
+      power = voltage * current;
+    }
+
+    compResults.set(c.id, { voltage, current, power });
+  }
+
+  return {
+    nodeVoltages,
+    compResults,
+    converged,
+    error: null,
+    matrix: lastG,
+    rhs: lastB,
+    netToIdx,
+  };
+}
+
+export function runDCSolver(components, netlist) {
+  return solveMNA({ components, netlist, time: null });
+}
