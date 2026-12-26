@@ -54,6 +54,42 @@ export class Oscilloscope {
     this.render();
   }
 
+  exportCSV() {
+    const isLogic = state.activeSimMode === 'logic' && state.logicSamples.size > 0;
+    const dataMap = isLogic ? state.logicSamples : (this.hold && this.frozenSamples ? this.frozenSamples : state.scopeSamples);
+    const keys = Array.from(dataMap.keys()).sort();
+    if (keys.length === 0) return null;
+
+    const maxLen = Math.max(...keys.map((k) => (dataMap.get(k) || []).length));
+    if (maxLen === 0) return null;
+
+    const lines = [['time_s', ...keys].join(',')];
+    for (let i = 0; i < maxLen; i++) {
+      let tVal = '';
+      const row = [];
+      for (const k of keys) {
+        const s = (dataMap.get(k) || [])[i];
+        if (s) {
+          if (tVal === '') tVal = s.t.toExponential(6);
+          row.push(typeof s.v === 'number' ? s.v.toFixed(5) : String(s.v));
+        } else {
+          row.push('');
+        }
+      }
+      lines.push([tVal, ...row].join(','));
+    }
+    const csv = lines.join('\n') + '\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(state.projectName || 'scope').replace(/[^\w\-]+/g, '_')}_${isLogic ? 'timing' : 'waveforms'}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    return lines.length - 1;
+  }
+
   render() {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'electrolab-pro-v1.3.1';
+const CACHE_NAME = 'electrolab-pro-v1.6.0';
 const CORE_ASSETS = [
   './',
   './index.html',

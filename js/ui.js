@@ -3,7 +3,7 @@
 import { state, on, emit, undo, redo, pushHistory, loadCircuitData } from './state.js';
 import { COMPONENT_DEFS, LIBRARY_TABS } from './components.js';
 import {
-  addComponentAtCenter, rotateSelected, duplicateSelected, deleteSelected,
+  addComponentAtCenter, rotateSelected, flipSelected, duplicateSelected, deleteSelected,
   cancelWireDraft, resetZoom, renderAll, getSvgElement, fitCircuitToView,
 } from './canvas.js';
 import {
@@ -152,6 +152,13 @@ function bindDock() {
 
 function bindSelectionPill() {
   document.getElementById('btn-sel-rotate')?.addEventListener('click', rotateSelected);
+  document.getElementById('btn-sel-flip')?.addEventListener('click', () => flipSelected('x'));
+  document.getElementById('sel-label')?.addEventListener('click', () => {
+    if (state.selectedIds.size === 1) {
+      const firstId = Array.from(state.selectedIds)[0];
+      if (firstId) openPropsInspector(firstId);
+    }
+  });
   document.getElementById('btn-sel-duplicate')?.addEventListener('click', duplicateSelected);
   document.getElementById('btn-sel-delete')?.addEventListener('click', deleteSelected);
   document.getElementById('btn-sel-props')?.addEventListener('click', () => {
@@ -193,6 +200,7 @@ function renderLibraryGrid(category, query = '') {
   const q = (query || document.getElementById('lib-search')?.value || '').trim().toLowerCase();
   grid.innerHTML = '';
   const items = Object.values(COMPONENT_DEFS).filter((d) => {
+    if (d.category === 'internal') return false;
     if (!q) return d.category === category;
     const hay = `${d.nameEn} ${d.nameAr} ${d.type} ${d.partNumber || ''}`.toLowerCase();
     return hay.includes(q);
@@ -341,7 +349,7 @@ export function openPropsInspector(compId) {
       `;
       const numEl = row.querySelector('input');
       const unitEl = row.querySelector('select');
-      const applyVal = () => {
+      const applyVal = (commit = false) => {
         const num = parseFloat(numEl.value);
         const mult = parseFloat(unitEl.value) || 1;
         if (!Number.isFinite(num)) return;
@@ -349,24 +357,28 @@ export function openPropsInspector(compId) {
         if (prop.min != null) v = Math.max(prop.min, v);
         if (prop.max != null) v = Math.min(prop.max, v);
         comp.params[prop.key] = v;
-        pushHistory();
+        if (commit) pushHistory();
         renderAll();
         simCallbacks?.onCircuitEdited();
       };
-      numEl.addEventListener('change', applyVal);
-      unitEl.addEventListener('change', applyVal);
+      numEl.addEventListener('input', () => applyVal(false));
+      numEl.addEventListener('change', () => applyVal(true));
+      unitEl.addEventListener('change', () => applyVal(true));
     } else {
       row.innerHTML = `<label><span>${prop.label}</span></label><input class="text-input ltr" type="number" step="${prop.step || 'any'}" value="${curVal}" />`;
-      row.querySelector('input').addEventListener('change', (e) => {
-        let v = parseFloat(e.target.value);
+      const plainInput = row.querySelector('input');
+      const applyPlain = (commit = false) => {
+        let v = parseFloat(plainInput.value);
         if (!Number.isFinite(v)) return;
         if (prop.min != null) v = Math.max(prop.min, v);
         if (prop.max != null) v = Math.min(prop.max, v);
         comp.params[prop.key] = v;
-        pushHistory();
+        if (commit) pushHistory();
         renderAll();
         simCallbacks?.onCircuitEdited();
-      });
+      };
+      plainInput.addEventListener('input', () => applyPlain(false));
+      plainInput.addEventListener('change', () => applyPlain(true));
     }
     body.appendChild(row);
   }
@@ -406,15 +418,31 @@ export function openPropsInspector(compId) {
     body.appendChild(swapRow);
   }
 
+  // Lock toggle (prevents accidental dragging on touchscreens)
+  const lockRow = document.createElement('div');
+  lockRow.className = 'prop-row';
+  lockRow.innerHTML = `<label style="align-items:center"><span>قفل الموقع (Lock)</span><input type="checkbox" ${comp.locked ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--accent)"/></label>`;
+  lockRow.querySelector('input').addEventListener('change', (e) => {
+    comp.locked = e.target.checked;
+    pushHistory();
+    showToast(comp.locked ? 'تم قفل العنصر' : 'تم فك قفل العنصر');
+  });
+  body.appendChild(lockRow);
+
   // Quick actions inside inspector
   const actRow = document.createElement('div');
   actRow.className = 'prop-actions';
+  actRow.style.flexWrap = 'wrap';
   actRow.innerHTML = `
     <button class="primary-btn sm" type="button" id="insp-rot">تدوير 90°</button>
+    <button class="mini-btn" type="button" id="insp-fx">عكس X</button>
+    <button class="mini-btn" type="button" id="insp-fy">عكس Y</button>
     <button class="mini-btn" type="button" id="insp-dup">تكرار</button>
     <button class="mini-btn" type="button" id="insp-del" style="color:var(--danger)">حذف</button>
   `;
   actRow.querySelector('#insp-rot').addEventListener('click', rotateSelected);
+  actRow.querySelector('#insp-fx').addEventListener('click', () => flipSelected('x'));
+  actRow.querySelector('#insp-fy').addEventListener('click', () => flipSelected('y'));
   actRow.querySelector('#insp-dup').addEventListener('click', () => { duplicateSelected(); closeAllDrawers(); });
   actRow.querySelector('#insp-del').addEventListener('click', () => { deleteSelected(); closeAllDrawers(); });
   body.appendChild(actRow);
@@ -480,6 +508,11 @@ function bindBottomSheet() {
     e.currentTarget.textContent = held ? 'مستمر' : 'تجميد';
   });
   document.getElementById('scope-clear')?.addEventListener('click', () => scopeRef?.clear());
+  document.getElementById('scope-csv')?.addEventListener('click', () => {
+    const count = scopeRef?.exportCSV();
+    if (count) showToast(`تم تصدير CSV (${count} عينة)`, 'success');
+    else showToast('لا توجد بيانات للتصدير بعد');
+  });
 
   // AC Phasor & Bode Plot button
   document.getElementById('btn-run-ac')?.addEventListener('click', () => {
@@ -807,7 +840,9 @@ function updateSelectionPill() {
     if (lbl) {
       if (state.selectedIds.size === 1) {
         const c = state.components.find((x) => state.selectedIds.has(x.id));
-        lbl.textContent = c?.ref || '1';
+        const d = c ? COMPONENT_DEFS[c.type] : null;
+        const val = d?.formatVal ? d.formatVal(c.params || {}) : '';
+        lbl.textContent = c ? (val && c.type !== 'voltmeter' ? `${c.ref} · ${val}` : c.ref) : '1';
       } else {
         lbl.textContent = `${state.selectedIds.size} items`;
       }

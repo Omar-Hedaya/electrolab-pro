@@ -167,14 +167,16 @@ export function getCircuitSnapshot() {
   };
 }
 
-// Compute absolute world coordinates of a component's pin
+// Compute absolute world coordinates of a component's pin (supports rotation + flipX/flipY)
 export function getPinWorldPos(comp, pinDef) {
+  const px = comp.flipX ? -pinDef.x : pinDef.x;
+  const py = comp.flipY ? -pinDef.y : pinDef.y;
   const rad = ((comp.rotation || 0) * Math.PI) / 180;
   const cos = Math.round(Math.cos(rad));
   const sin = Math.round(Math.sin(rad));
   return {
-    x: comp.x + pinDef.x * cos - pinDef.y * sin,
-    y: comp.y + pinDef.x * sin + pinDef.y * cos,
+    x: comp.x + px * cos - py * sin,
+    y: comp.y + px * sin + py * cos,
   };
 }
 

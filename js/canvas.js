@@ -124,6 +124,18 @@ export function rotateSelected() {
   renderAll();
 }
 
+export function flipSelected(axis = 'x') {
+  if (state.selectedIds.size === 0) return;
+  for (const id of state.selectedIds) {
+    const c = state.components.find((x) => x.id === id);
+    if (!c) continue;
+    if (axis === 'y') c.flipY = !c.flipY;
+    else c.flipX = !c.flipX;
+  }
+  pushHistory();
+  renderAll();
+}
+
 export function duplicateSelected() {
   if (state.selectedIds.size === 0) return;
   const newIds = new Set();
@@ -354,13 +366,15 @@ function renderComponents() {
     }
 
     // Rotated symbol group
-    const symGroup = el('g', { transform: `rotate(${comp.rotation || 0})` });
+    const sx = comp.flipX ? -1 : 1;
+    const sy = comp.flipY ? -1 : 1;
+    const symGroup = el('g', { transform: `rotate(${comp.rotation || 0}) scale(${sx}, ${sy})` });
     const simInfo = getCompSimInfo(comp);
     symGroup.innerHTML = def.svg(comp.params, simInfo);
     g.appendChild(symGroup);
 
     // Orientation-aware component reference & value labels (kept upright & strictly LTR)
-    if (comp.type !== 'gnd') {
+    if (comp.type !== 'gnd' && comp.type !== 'junction') {
       const nativelyVertical =
         comp.type === 'v_dc' || comp.type === 'i_dc' ||
         comp.type === 'v_ac' || comp.type === 'v_pulse' ||
@@ -647,14 +661,39 @@ function onPointerDown(e) {
     return;
   }
 
-  // Check wire tap
+  // Check wire tap (T-junction in wire mode / active draft, select in select mode)
   const wireId = target.getAttribute?.('data-wire-id');
-  if (wireId && state.tool === 'select') {
-    state.selectedWireId = wireId;
-    state.selectedIds.clear();
-    renderAll();
-    emit('selectionChanged');
-    return;
+  if (wireId) {
+    if (state.tool === 'wire' || wireStartPin) {
+      const targetWire = state.wires.find((w) => w.id === wireId);
+      if (targetWire) {
+        const jx = snap(world.x);
+        const jy = snap(world.y);
+        const jComp = {
+          id: genId('j'),
+          type: 'junction',
+          ref: genRef('J'),
+          x: jx,
+          y: jy,
+          rotation: 0,
+          params: {},
+        };
+        state.components.push(jComp);
+        // Split existing wire into two wires connected through junction:1
+        state.wires = state.wires.filter((w) => w.id !== wireId);
+        state.wires.push({ id: genId('w'), from: { ...targetWire.from }, to: { compId: jComp.id, pin: '1' } });
+        state.wires.push({ id: genId('w'), from: { compId: jComp.id, pin: '1' }, to: { ...targetWire.to } });
+        pushHistory();
+        handlePinTap(jComp.id, '1');
+        return;
+      }
+    } else if (state.tool === 'select') {
+      state.selectedWireId = wireId;
+      state.selectedIds.clear();
+      renderAll();
+      emit('selectionChanged');
+      return;
+    }
   }
 
   // Check component tap/drag
@@ -806,7 +845,7 @@ function onPointerMove(e) {
     if (Math.hypot(dx, dy) > 4) { dragInfo.moved = true; cancelLongPressHint(); }
     for (const [id, orig] of dragInfo.origins.entries()) {
       const c = state.components.find((x) => x.id === id);
-      if (c) {
+      if (c && !c.locked) {
         c.x = snap(orig.x + dx);
         c.y = snap(orig.y + dy);
       }
@@ -846,7 +885,7 @@ function onPointerUp(e) {
           comp.params.value = comp.params.value ? 0 : 1;
           pushHistory();
           renderAll();
-        } else if (lastTapCompId === comp.id && now - lastTapTime < 350) {
+        } else if (lastTapCompId === comp.id && now - lastTapTime < 400) {
           emit('openProps', comp.id);
         }
         lastTapCompId = comp.id;

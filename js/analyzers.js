@@ -101,6 +101,26 @@ export function generateKCLKVLEquations(components, netlist) {
   }
   cards.push(`<div class="eq-card"><h4>Solved Node Voltages</h4>${solLines.join('')}</div>`);
 
+  // 4. Power Balance (Conservation of Power)
+  let pSupplied = 0;
+  let pAbsorbed = 0;
+  const sourceTypes = new Set(['v_dc', 'i_dc', 'v_ac', 'v_pulse', 'vcvs', 'vccs', 'ccvs', 'cccs', 'opamp', 'reg_7805', 'reg_7812', 'reg_lm317']);
+  for (const c of components) {
+    const r = res.compResults.get(c.id);
+    if (!r || !Number.isFinite(r.power)) continue;
+    const mag = Math.abs(r.power);
+    if (sourceTypes.has(c.type)) pSupplied += mag;
+    else if (c.type !== 'gnd' && c.type !== 'junction' && c.type !== 'voltmeter' && c.type !== 'ammeter' && c.type !== 'scope_probe') pAbsorbed += mag;
+  }
+  cards.push(`
+    <div class="eq-card">
+      <h4>Power Balance (Conservation)</h4>
+      <div class="eq-line"><strong>P_supplied</strong> (Sources) = ${formatEng(pSupplied, 'W', 3)}</div>
+      <div class="eq-line"><strong>P_absorbed</strong> (Loads)   = ${formatEng(pAbsorbed, 'W', 3)}</div>
+      <div class="eq-line" style="color:var(--text-secondary)">ΔP = ${formatEng(Math.abs(pSupplied - pAbsorbed), 'W', 3)}</div>
+    </div>
+  `);
+
   return cards.join('');
 }
 

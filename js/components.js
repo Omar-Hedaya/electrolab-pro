@@ -2017,6 +2017,20 @@ export const COMPONENT_DEFS = {
       <path class="comp-stroke" d="M-2 5 h5 v-10 h5" stroke-width="1.6"/>
     `,
   },
+
+  // Internal lightweight wire T-junction node (hidden from library)
+  junction: {
+    type: 'junction',
+    category: 'internal',
+    refPrefix: 'J',
+    nameEn: 'Junction',
+    nameAr: 'نقطة توصيل',
+    pins: [{ id: '1', x: 0, y: 0, label: '' }],
+    defaults: {},
+    props: [],
+    formatVal: () => '',
+    svg: () => `<circle cx="0" cy="0" r="3.5" fill="var(--wire-default)"/>`,
+  },
 };
 
 function makeRegSvg(title, thirdLabel = 'GND') {
